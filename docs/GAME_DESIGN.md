@@ -52,4 +52,5 @@ Moneda de pago (dinero real). Desbloquea aspectos del misil (Oro, Furtivo, Árti
 
 ## Lanzamiento por temática
 - Tierra y espacio: rampa inclinada.
-- Mar: lanzamiento vertical; el jugador tumba el misil para ganar distancia.
+- Mundo 2 (mar): lanzamiento vertical; el jugador tumba el misil para ganar distancia. El resto de mares usan rampa.
+- En el mar el misil se hunde al tocar el agua y los submarinos van sumergidos: se destruyen cayendo sobre ellos.

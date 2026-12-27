@@ -1,17 +1,33 @@
 import * as THREE from 'three';
+import { GFX } from './gfx';
 
-const MAX = 1400;
-
+/**
+ * Partículas por GPU: la CPU solo escribe los datos de nacimiento de cada partícula
+ * (posición, velocidad, hora, vida, tamaño, color). Su trayectoria, tamaño y transparencia
+ * se calculan en el shader de vértices a partir del reloj, sin recorrerlas cada fotograma.
+ */
 const VERT = /* glsl */ `
-attribute float aSize;
-attribute vec4 aColor;
+attribute vec3 aVel;
+attribute vec4 aLife;   // nacimiento, vida, tamaño inicial, crecimiento
+attribute vec4 aColor;  // rgb + freno del aire
+uniform float uTime, uGravity, uSize, uTurb;
 varying vec4 vColor;
 varying float vSeed;
 void main() {
-  vColor = aColor;
+  float age = uTime - aLife.x;
+  float t = clamp(age / aLife.y, 0.0, 1.0);
+  float alive = step(0.0, age) * step(age, aLife.y);
+  float k = max(aColor.a, 0.001);
+  // Movimiento con freno del aire resuelto de forma exacta: no hace falta integrarlo paso a paso.
+  float travel = (1.0 - exp(-k * age)) / k;
+  vec3 p = position + aVel * travel;
+  p.y += uGravity * (age - travel) / k;
   vSeed = float(gl_VertexID) * 0.618;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = aSize * (320.0 / -mv.z);
+  // Turbulencia: el humo se retuerce al envejecer.
+  p += vec3(sin(vSeed * 7.0 + age * 2.1), cos(vSeed * 5.0 + age * 1.7), sin(vSeed * 3.0 + age * 2.6)) * uTurb * t * aLife.z;
+  vColor = vec4(aColor.rgb, (1.0 - t) * alive);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_PointSize = alive * (aLife.z + aLife.w * t) * (uSize / -mv.z);
   gl_Position = projectionMatrix * mv;
 }`;
 const FRAG = /* glsl */ `
@@ -38,28 +54,21 @@ void main() {
   gl_FragColor = vec4(vColor.rgb * lit, vColor.a * a);
 }`;
 
-interface P {
-  life: number;
-  max: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  size: number;
-  grow: number;
-  r: number;
-  g: number;
-  b: number;
-  drag: number;
-}
 
 /** Partículas (estela, chispas, explosiones y salpicaduras) y ondas expansivas. */
 export class Effects {
   private points: THREE.Points;
-  private pos = new Float32Array(MAX * 3);
-  private col = new Float32Array(MAX * 4);
-  private size = new Float32Array(MAX);
-  private ps: (P | null)[] = new Array(MAX).fill(null);
+  private max: number;
+  private pos: Float32Array;
+  private vel: Float32Array;
+  private life: Float32Array;
+  private col: Float32Array;
   private next = 0;
+  private dirtyFrom = -1;
+  private dirtyTo = -1;
+  private wrapped = false;
+  private time = 0;
+  private uniforms: Record<string, THREE.IUniform>;
   private waves: { mesh: THREE.Mesh; life: number; max: number; scale: number }[] = [];
   private waveGeo = new THREE.TorusGeometry(1, 0.06, 6, 40);
 
@@ -67,13 +76,33 @@ export class Effects {
     private scene: THREE.Scene,
     additive = true,
   ) {
+    const P = GFX.particles;
+    this.max = additive ? P.maxFire : P.maxSmoke;
+    this.pos = new Float32Array(this.max * 3);
+    this.vel = new Float32Array(this.max * 3);
+    this.life = new Float32Array(this.max * 4).fill(-1e6);
+    this.col = new Float32Array(this.max * 4);
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    geo.setAttribute('aColor', new THREE.BufferAttribute(this.col, 4));
-    geo.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1));
+    const attr = (name: string, arr: Float32Array, n: number) => {
+      const a = new THREE.BufferAttribute(arr, n);
+      a.setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute(name, a);
+    };
+    attr('position', this.pos, 3);
+    attr('aVel', this.vel, 3);
+    attr('aLife', this.life, 4);
+    attr('aColor', this.col, 4);
+    // Chispas: caen por gravedad. Humo: flota hacia arriba y se retuerce.
+    this.uniforms = {
+      uSoft: { value: additive ? 0 : 1 },
+      uTime: { value: 0 },
+      uGravity: { value: additive ? -P.sparkGravity : P.smokeRise },
+      uSize: { value: P.sizeScale },
+      uTurb: { value: additive ? 0 : P.turbulence },
+    };
     this.points = new THREE.Points(
       geo,
-      new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uSoft: { value: additive ? 0 : 1 } }, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }),
+      new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }),
     );
     this.points.frustumCulled = false;
     scene.add(this.points);
@@ -81,14 +110,20 @@ export class Effects {
 
   emit(p: THREE.Vector3, v: THREE.Vector3, color: THREE.Color, size: number, life: number, grow = 0, drag = 1.5) {
     const i = this.next;
-    this.next = (this.next + 1) % MAX;
-    this.ps[i] = { life, max: life, vx: v.x, vy: v.y, vz: v.z, size, grow, r: color.r, g: color.g, b: color.b, drag };
+    this.next = (this.next + 1) % this.max;
+    if (this.next === 0) this.wrapped = true;
     this.pos.set([p.x, p.y, p.z], i * 3);
+    this.vel.set([v.x, v.y, v.z], i * 3);
+    this.life.set([this.time, life, size, grow], i * 4);
+    this.col.set([color.r, color.g, color.b, drag], i * 4);
+    if (this.dirtyFrom < 0) this.dirtyFrom = i;
+    this.dirtyTo = i;
   }
 
   private tmpV = new THREE.Vector3();
   burst(p: THREE.Vector3, color: THREE.Color, count: number, speed: number, size = 1.6, life = 0.9, up = 0) {
-    for (let i = 0; i < count; i++) {
+    const n = Math.round(count * GFX.particles.amount);
+    for (let i = 0; i < n; i++) {
       this.tmpV.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.3 + Math.random() * 0.7));
       this.tmpV.y += up;
       this.emit(p, this.tmpV, color, size * (0.5 + Math.random()), life * (0.5 + Math.random() * 0.8), 0, 1.2);
@@ -107,31 +142,23 @@ export class Effects {
   }
 
   update(dt: number) {
-    for (let i = 0; i < MAX; i++) {
-      const p = this.ps[i];
-      if (!p) continue;
-      p.life -= dt;
-      if (p.life <= 0) {
-        this.ps[i] = null;
-        this.col[i * 4 + 3] = 0;
-        this.size[i] = 0;
-        continue;
+    this.time += dt;
+    this.uniforms.uTime.value = this.time;
+    // Solo se suben a la GPU las partículas nacidas en este fotograma.
+    if (this.dirtyFrom >= 0) {
+      const g = this.points.geometry;
+      const whole = this.wrapped || this.dirtyTo < this.dirtyFrom;
+      const from = whole ? 0 : this.dirtyFrom;
+      const count = whole ? this.max : this.dirtyTo - this.dirtyFrom + 1;
+      for (const [name, n] of [['position', 3], ['aVel', 3], ['aLife', 4], ['aColor', 4]] as const) {
+        const a = g.attributes[name] as THREE.BufferAttribute;
+        a.clearUpdateRanges();
+        a.addUpdateRange(from * n, count * n);
+        a.needsUpdate = true;
       }
-      const k = Math.max(0, 1 - p.drag * dt);
-      p.vx *= k;
-      p.vy *= k;
-      p.vz *= k;
-      this.pos[i * 3] += p.vx * dt;
-      this.pos[i * 3 + 1] += p.vy * dt;
-      this.pos[i * 3 + 2] += p.vz * dt;
-      const t = p.life / p.max;
-      this.col.set([p.r, p.g, p.b, t], i * 4);
-      this.size[i] = p.size + p.grow * (1 - t);
+      this.dirtyFrom = this.dirtyTo = -1;
+      this.wrapped = false;
     }
-    const g = this.points.geometry;
-    g.attributes.position.needsUpdate = true;
-    g.attributes.aColor.needsUpdate = true;
-    g.attributes.aSize.needsUpdate = true;
     for (let i = this.waves.length - 1; i >= 0; i--) {
       const w = this.waves[i];
       w.life -= dt;

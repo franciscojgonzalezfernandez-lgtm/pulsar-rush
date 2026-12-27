@@ -52,8 +52,24 @@ Leyenda: ✅ hecho · 🔜 en curso · ⏳ pendiente
 - ✅ R38. En el **segundo mapa** el misil sale **en vertical** y el jugador debe tumbarlo para avanzar: más difícil y distinto entre mapas.
 - ✅ R39. **Cada mundo tiene su propia cuenta de dinero**: lo ganado en un mundo solo se gasta en ese mundo y uno nuevo empieza con 0. Las gemas son comunes.
 
+## Tanda del 28-12-2026 (gráficos avanzados)
+- ✅ R40. Lanzamiento vertical **solo en el mundo 2** (cambia R38).
+- ✅ R41. Geometría procedural (relieve real a los lados del recorrido).
+- ✅ R42. Texturas PBR (color, normales y rugosidad).
+- ✅ R43. Dispersión atmosférica en el cielo.
+- ✅ R44. Olas de Gerstner en el mar.
+- ✅ R45. Nubes volumétricas.
+- ✅ R46. Bloom emisivo.
+- ✅ R47. Partículas por GPU.
+- ✅ R48. Desenfoque de movimiento.
+- ✅ R49. Explicar cómo está hecho cada punto y dejar claros los parámetros para ajustarlos: `docs/GRAPHICS.md` y `src/game/gfx.ts`.
+- ✅ R50. Los barcos flotan en el mar.
+- ✅ R51. El misil se hunde en el agua (no explota al tocarla).
+- ✅ R52. Submarinos sumergidos bajo el agua.
+
 ## Estado de verificación
-- R9–R20 y R23–R38: comprobados (R39 con tests) con un bot en navegador de escritorio (capturas) y con tests de `src/core`.
+- R9–R20 y R23–R38 y R40–R52: comprobados (R39 con tests) con un bot en navegador de escritorio (capturas) y con tests de `src/core`.
 - R21–R22 y el sonido de billetes de R27: el código se ejecuta sin errores; la banda sonora la ha aprobado el dueño (R26), los efectos nuevos están sin escuchar.
 - R32 (gemas): las compras son **simuladas**; conceden las gemas al instante sin cobrar. El cobro real llega con la Fase 4 (cuentas de tienda).
+- El rendimiento de los gráficos nuevos (R41–R48) **no está medido en un teléfono**: las pruebas son con un navegador sin tarjeta gráfica. Hay resolución adaptativa y una lista de ajustes en `docs/GRAPHICS.md` por si va lento.
 - R34–R38 no se han probado aún en un teléfono real; la sensibilidad de los controles (R36) solo se puede juzgar con el dedo.

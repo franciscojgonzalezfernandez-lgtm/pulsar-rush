@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GFX } from './gfx';
 
 /** Texturas generadas por código (sin archivos): chapa con paneles, camuflaje, roca y hormigón. */
 function hash(x: number, y: number, s: number) {
@@ -32,43 +33,81 @@ function fbm(x: number, y: number, period: number, s: number, oct = 4) {
   return v / (1 - Math.pow(0.5, oct));
 }
 
-function make(size: number, fn: (u: number, v: number) => number, repeat = 1): THREE.CanvasTexture {
+function canvasTex(size: number, fill: (data: Uint8ClampedArray) => void, srgb: boolean): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
   cv.width = cv.height = size;
   const ctx = cv.getContext('2d')!;
   const img = ctx.createImageData(size, size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const g = Math.max(0, Math.min(255, fn(x / size, y / size) * 255));
-      const i = (y * size + x) * 4;
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = g;
-      img.data[i + 3] = 255;
-    }
-  }
+  fill(img.data);
   ctx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(cv);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(repeat, repeat);
-  t.anisotropy = 4;
-  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = GFX.pbr.anisotropy;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   return t;
 }
 
+/** Juego PBR de un material: color (albedo), normales, rugosidad y la altura original (bump). */
 export interface Tex {
   map: THREE.Texture;
+  normal: THREE.Texture;
+  rough: THREE.Texture;
   bump: THREE.Texture;
 }
 const cache: Partial<Record<string, Tex>> = {};
-const pair = (key: string, size: number, fn: (u: number, v: number) => number): Tex => {
+/**
+ * De una única función de altura/tono salen los tres mapas PBR:
+ * - color: el tono tal cual;
+ * - normales: pendiente de la altura (filtro de Sobel), con la fuerza de GFX.pbr.normal;
+ * - rugosidad: las zonas oscuras (juntas, grietas, suciedad) son más mates que las claras.
+ */
+const pair = (key: keyof typeof GFX.pbr.normal, _size: number, fn: (u: number, v: number) => number): Tex => {
   let t = cache[key];
   if (!t) {
-    const map = make(size, fn);
-    const bump = map.clone();
-    bump.colorSpace = THREE.NoColorSpace;
-    t = cache[key] = { map, bump };
+    const size = GFX.pbr.size;
+    const h = new Float32Array(size * size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) h[y * size + x] = Math.max(0, Math.min(1, fn(x / size, y / size)));
+    const at = (x: number, y: number) => h[((y + size) % size) * size + ((x + size) % size)];
+    const gray = (srgb: boolean, f: (v: number) => number) =>
+      canvasTex(size, (d) => {
+        for (let i = 0; i < size * size; i++) {
+          d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = f(h[i]) * 255;
+          d[i * 4 + 3] = 255;
+        }
+      }, srgb);
+    const strength = GFX.pbr.normal[key];
+    const normal = canvasTex(size, (d) => {
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const dx = at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1);
+          const dy = at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1);
+          const nx = -dx * strength;
+          const ny = dy * strength;
+          const inv = 1 / Math.hypot(nx, ny, 1);
+          const i = (y * size + x) * 4;
+          d[i] = (nx * inv * 0.5 + 0.5) * 255;
+          d[i + 1] = (ny * inv * 0.5 + 0.5) * 255;
+          d[i + 2] = (inv * 0.5 + 0.5) * 255;
+          d[i + 3] = 255;
+        }
+      }
+    }, false);
+    const [rLight, rDark] = GFX.pbr.roughness[key];
+    const rough = gray(false, (v) => rDark + (rLight - rDark) * Math.max(0, Math.min(1, (v - 0.45) / 0.45)));
+    t = cache[key] = { map: gray(true, (v) => v), normal, rough, bump: gray(false, (v) => v) };
   }
   return t;
 };
+
+/** Copia de un juego PBR con otra repetición (cada malla puede tener su escala). */
+export function tiled(t: Tex, rx: number, ry: number): Tex {
+  const c = (x: THREE.Texture) => {
+    const k = x.clone();
+    k.repeat.set(rx, ry);
+    return k;
+  };
+  return { map: c(t.map), normal: c(t.normal), rough: c(t.rough), bump: c(t.bump) };
+}
 
 /** Chapa pintada: juntas entre paneles, remaches, suciedad y arañazos. */
 export const panelTex = () =>

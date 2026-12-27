@@ -40,7 +40,7 @@ petición nueva se apunta ahí antes de implementarla. Ver también `docs/PLAN.m
   determinista (`course.ts`), vuelo y colisiones (`flight.ts`), economía, mundos/temáticas
   (`worlds.ts`), simulador de equilibrio (`sim.ts`), guardado, textos es/en.
   **Toda regla de juego va aquí.**
-- `src/game/` — render 3D: `stage` (renderer + bloom), `environment`, `models`, `textures`
+- `src/game/` — render 3D: `gfx` (ajustes), `stage` (renderer, bloom, desenfoque), `waves` (olas de Gerstner), `environment`, `models`, `textures`
   (texturas generadas), `rocket`, `effects` (partículas), `debris` (restos de objetivos),
   `game` (bucle, entrada táctil, cámara).
 - `src/ui/` — `ui.ts` (hangar, HUD, resultados, ruleta, tienda, pausa), `icons.ts` (iconos 3D
@@ -62,6 +62,7 @@ petición nueva se apunta ahí antes de implementarla. Ver también `docs/PLAN.m
 - Web de pruebas: https://franciscojgonzalezfernandez-lgtm.github.io/pulsar-rush/ (se despliega
   sola al subir a `main`).
 - Monedas: dinero (billetes, se gana jugando; cuenta separada por mundo) y gemas (solo con dinero real; aspectos y último mundo).
+- Gráficos: todos los parámetros en `src/game/gfx.ts`, explicados en `docs/GRAPHICS.md` (mantener ambos al día).
 - Música y efectos: originales y sintetizados en `src/services/audio.ts`; se evoca un estilo, nunca
   se copian melodías con derechos.
 - Nunca commitear keystores, certificados ni claves (ver `.gitignore`).

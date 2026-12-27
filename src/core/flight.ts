@@ -3,7 +3,7 @@ import { AIRSPACE_CEILING, AIRSPACE_GRACE, initialState, speedOf, step, type Fli
 
 export type FlightEvent =
   | { type: 'target' | 'fuel' | 'obstacle'; item: CourseItem }
-  | { type: 'bounce' | 'splash' | 'finish' | 'airspaceOut' | 'airspaceBack' | 'airspaceLost' };
+  | { type: 'bounce' | 'splash' | 'sunk' | 'finish' | 'airspaceOut' | 'airspaceBack' | 'airspaceLost' };
 
 export const FUEL_BOOST = 10;
 export const FUEL_GAIN = 0.22;
@@ -55,7 +55,8 @@ export class Flight {
       const dz = s.z - it.z;
       const flat = Math.hypot(dx, dz);
       // Apoyado en la superficie: cilindro. Aéreo: esfera.
-      const hit = it.h > 0 ? flat < it.r + 1.5 && s.y <= it.y + it.h : Math.hypot(flat, s.y - it.y) < it.r + 2;
+      // El cilindro tiene fondo: por debajo del casco (o del submarino sumergido) no hay impacto.
+      const hit = it.h > 0 ? flat < it.r + 1.5 && s.y <= it.y + it.h && s.y >= it.y - 4 : Math.hypot(flat, s.y - it.y) < it.r + 2;
       if (!hit) continue;
       this.used.add(it.id);
       if (it.kind === 'obstacle') {
@@ -84,7 +85,7 @@ export class Flight {
       events.push({ type: surface });
     }
     // Espacio aéreo: demasiado alto inicia una cuenta atrás; si no se vuelve, se pierde el misil.
-    if (s.alive) {
+    if (s.alive && s.sunk === 0) {
       if (s.y > AIRSPACE_CEILING) {
         if (this.airspaceLeft === null) {
           this.airspaceLeft = AIRSPACE_GRACE;
@@ -102,7 +103,7 @@ export class Flight {
         events.push({ type: 'airspaceBack' });
       }
     }
-    if (s.alive && s.z >= this.course.finish) {
+    if (s.alive && s.sunk === 0 && s.z >= this.course.finish) {
       this.finished = true;
       events.push({ type: 'finish' });
     }

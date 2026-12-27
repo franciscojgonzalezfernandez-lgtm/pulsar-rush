@@ -13,10 +13,9 @@ function mat(color: number, rough = 0.75, metal = 0.15, emissive = 0): THREE.Mes
     m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive, emissiveIntensity: emissive ? 2 : 0 });
     if (t) {
       m.map = t.map;
-      m.bumpMap = t.bump;
-      m.bumpScale = 1.2;
-      m.roughnessMap = t.bump;
-      m.roughness = Math.min(1, rough + 0.2);
+      m.normalMap = t.normal;
+      m.roughnessMap = t.rough;
+      m.roughness = Math.min(1, rough + 0.45);
     }
     mats.set(key, m);
   }
@@ -595,7 +594,7 @@ function lumpy(r: number, h: number, color: number, top: number, seed: number) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   const rt = rockTex();
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: !tall, roughness: 0.95, map: rt.map, bumpMap: rt.bump, bumpScale: 3 }));
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: !tall, map: rt.map, normalMap: rt.normal, roughnessMap: rt.rough, roughness: 1 }));
   if (tall) m.position.y = h / 2;
   return m;
 }

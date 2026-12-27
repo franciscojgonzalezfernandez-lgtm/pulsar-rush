@@ -4,6 +4,8 @@ import { worldFor } from './worlds';
 
 /** Los objetivos se dibujan y colisionan ampliados para verse bien desde lejos. */
 export const TARGET_SCALE = 1.7;
+/** Agua por encima de la vela de un submarino sumergido (m). */
+export const SUB_DEPTH = 2.5;
 
 export type ItemKind = 'target' | 'fuel' | 'obstacle';
 export interface CourseItem {
@@ -66,7 +68,8 @@ export function generateCourse(level: number): Course {
       }
       items.push({
         id: id++, kind: 'target', model: def.model, x, z, rot, r: def.r * TARGET_SCALE, h: def.h * TARGET_SCALE, value: def.value,
-        y: def.air ? rng.range(def.air[0], def.air[1]) : 0,
+        // Los submarinos van sumergidos: solo se les alcanza hundiendo el misil sobre ellos.
+        y: def.air ? rng.range(def.air[0], def.air[1]) : def.model === 'sub' ? -(def.h * TARGET_SCALE + SUB_DEPTH) : 0,
       });
     }
     z += rng.range(105, 185);

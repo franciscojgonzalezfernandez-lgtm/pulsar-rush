@@ -3,7 +3,7 @@
  * Ejes: x lateral, y altura, z avance hacia la meta.
  */
 import { rank } from './economy';
-import { worldFor } from './worlds';
+import { VERTICAL_LEVEL, worldFor } from './worlds';
 
 export interface RocketSpec {
   /** Aceleración del motor (m/s²). */
@@ -16,6 +16,8 @@ export interface RocketSpec {
   glide: number;
   /** Lanzamiento vertical (mundos marinos): sale recto hacia arriba y el jugador lo tumba hacia delante. */
   vertical?: boolean;
+  /** Superficie de agua (mundos marinos): el misil no explota al tocarla, se hunde. */
+  water?: boolean;
 }
 
 /** Cada mundo estrena un cohete base algo mejor; las mejoras se compran desde cero. */
@@ -27,7 +29,8 @@ export function specFor(engineLvl: number, fuelLvl: number, level = 1): RocketSp
     launchSpeed: 26 + 1.2 * w + 0.8 * engineLvl,
     // Mejorar el cohete mejora también su planeo.
     glide: 1 + 0.03 * engineLvl,
-    vertical: worldFor(level).kind === 'sea',
+    vertical: level === VERTICAL_LEVEL,
+    water: worldFor(level).kind === 'sea',
   };
 }
 
@@ -45,6 +48,8 @@ export interface FlightState {
   bounces: number;
   alive: boolean;
   time: number;
+  /** Segundos bajo el agua (0 = en el aire). */
+  sunk: number;
 }
 
 export interface FlightInput {
@@ -93,10 +98,17 @@ export function initialState(spec: RocketSpec): FlightState {
     bounces: 0,
     alive: true,
     time: 0,
+    sunk: 0,
   };
 }
 
-export type SurfaceEvent = 'none' | 'bounce' | 'splash';
+export type SurfaceEvent = 'none' | 'bounce' | 'splash' | 'sunk';
+
+/** Bajo el agua: segundos que aguanta, freno del agua (1/s), hundimiento (m/s²) y profundidad máxima. */
+export const SINK_TIME = 2.2;
+const WATER_DRAG = 1.9;
+const SINK_ACCEL = 5;
+export const SINK_DEPTH = 45;
 
 export function speedOf(s: FlightState): number {
   return Math.hypot(s.vx, s.vy, s.vz);
@@ -106,6 +118,23 @@ export function speedOf(s: FlightState): number {
 export function step(s: FlightState, spec: RocketSpec, input: FlightInput, dt: number): SurfaceEvent {
   if (!s.alive) return 'none';
   s.time += dt;
+  if (s.sunk > 0) {
+    // Bajo el agua no hay motor ni mando: el agua lo frena y se va al fondo.
+    s.sunk += dt;
+    const k = Math.exp(-WATER_DRAG * dt);
+    s.vx *= k;
+    s.vz *= k;
+    s.vy = s.vy * k - SINK_ACCEL * dt;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.z += s.vz * dt;
+    s.pitch += (Math.atan2(s.vy, Math.max(0.01, Math.hypot(s.vx, s.vz))) - s.pitch) * Math.min(1, 3 * dt);
+    if (s.sunk > SINK_TIME || s.y < -SINK_DEPTH) {
+      s.alive = false;
+      return 'sunk';
+    }
+    return 'none';
+  }
   const thrusting = input.thrust && s.fuel > 0;
 
   // Dirección: el giro inclina el morro y arrastra la trayectoria horizontal.
@@ -168,6 +197,10 @@ export function step(s: FlightState, spec: RocketSpec, input: FlightInput, dt: n
     s.yaw *= 0.5;
   }
 
+  if (s.y <= 0 && spec.water) {
+    s.sunk = dt;
+    return 'splash';
+  }
   if (s.y <= 0) {
     const hs2 = Math.hypot(s.vx, s.vz);
     const angle = Math.atan2(-s.vy, Math.max(0.01, hs2));

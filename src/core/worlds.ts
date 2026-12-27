@@ -137,6 +137,9 @@ export const SKINS: Skin[] = [
   { id: 'crimson', name: { es: 'CARMESÍ', en: 'CRIMSON' }, gems: 60, hull: 0xb3261e, nose: 0x15171c, band: 0xf2f2f2 },
 ];
 
+/** Solo el segundo mundo lanza en vertical. */
+export const VERTICAL_LEVEL = 2;
+
 export function worldFor(level: number): World {
   if (level === BONUS_LEVEL) return BONUS_WORLD;
   return WORLDS[(level - 1) % WORLDS.length];

@@ -21,7 +21,7 @@ import { generateCourse } from '../core/course';
 import { lang, t } from '../core/i18n';
 import { AIRSPACE_GRACE } from '../core/physics';
 import { FREE_CASH_PER_DAY, advanceWorld, load, persist, switchWorld } from '../core/save';
-import { SKINS, TIER_NAMES, tierFor, worldFor } from '../core/worlds';
+import { SKINS, TIER_NAMES, VERTICAL_LEVEL, tierFor, worldFor } from '../core/worlds';
 import type { FlightSummary, Game, HudData } from '../game/game';
 import { ads } from '../services/ads';
 import { music, sfx } from '../services/audio';
@@ -228,7 +228,7 @@ export class UI {
     this.syncCash();
     this.els.world.textContent = s.level === BONUS_LEVEL ? worldFor(s.level).name[lang] : `${s.level} · ${worldFor(s.level).name[lang]}`;
     this.els.gems.textContent = String(s.gems);
-    this.els.sub.textContent = worldFor(s.level).kind === 'sea' ? t.holdVertical : t.holdSub;
+    this.els.sub.textContent = s.level === VERTICAL_LEVEL ? t.holdVertical : t.holdSub;
     this.els.mute.innerHTML = s.muted ? SVG.mute : SVG.sound;
     const fin = finishDistance(s.level);
     this.els.finish.textContent = `${fin} m`;

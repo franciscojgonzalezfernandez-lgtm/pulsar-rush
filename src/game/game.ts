@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GFX } from './gfx';
 import { generateCourse, type Course } from '../core/course';
 import { BONUS_LEVEL, BOOST_MULT, flightCash, targetCash } from '../core/economy';
 import { Flight, type FlightEvent } from '../core/flight';
@@ -232,6 +233,7 @@ export class Game {
     this.debris.update(dt);
     this.updateFires(dt);
     this.env.update(this.time, dt, this.stage.camera.position);
+    this.stage.adapt(dt);
     this.stage.render();
   }
 
@@ -246,18 +248,19 @@ export class Game {
     const input = { thrust, steer: -steerScreen, pitch: keyPitch || this.pitchIn };
     // Dos subpasos para que los contactos sean estables a cualquier tasa de refresco.
     const events: FlightEvent[] = [...f.step(input, dt / 2), ...f.step(input, dt / 2)];
-    const burning = thrust && s.fuel > 0;
+    const burning = thrust && s.fuel > 0 && s.sunk === 0;
 
     this.roll += (steerScreen * 0.75 - this.roll) * Math.min(1, 8 * dt);
     this.rocket.setPose(s.x, s.y, s.z, s.yaw, s.pitch, this.roll);
     this.rocket.setThrust(burning ? 1 : 0, this.time);
     const speed = speedOf(s);
     engineSound(burning ? 1 : 0, speed);
+    this.stage.setMotion(s.sunk > 0 ? 0 : speed * 3.6);
 
     const w = worldFor(load().level);
     this.rocket.exhaust(this.tmp);
     if (burning) {
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < Math.round(2 * GFX.particles.amount); i++) {
         this.tmp2.set((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, -18 - Math.random() * 14);
         this.effects.emit(this.tmp, this.tmp2, this.col.set(i === 0 ? 0xfff0c0 : FIRE).multiplyScalar(0.5), 0.8, 0.2 + Math.random() * 0.15, 1.6, 1.2);
       }
@@ -266,7 +269,14 @@ export class Game {
       this.smoke.emit(this.tmp, this.tmp2, this.col.set(w.kind === 'space' ? 0x9fb4d0 : 0xf1efea), 1.0, 1.4 + Math.random() * 0.8, 2.6, 0.8);
     }
     // Estela sobre la superficie al volar rasante
-    if (w.kind !== 'space' && s.y < 5 && speed > 25) {
+    if (s.sunk > 0) {
+      // Bajo el agua: rastro de burbujas que sube a la superficie.
+      for (let i = 0; i < 3; i++) {
+        this.tmp.set(s.x + (Math.random() - 0.5) * 2, s.y, s.z + (Math.random() - 0.5) * 2);
+        this.tmp2.set((Math.random() - 0.5) * 3, 5 + Math.random() * 6, (Math.random() - 0.5) * 3);
+        this.smoke.emit(this.tmp, this.tmp2, this.col.set(0xe8f6ff), 0.5 + Math.random() * 0.6, 0.8 + Math.random() * 0.6, 0.6, 0.8);
+      }
+    } else if (w.kind !== 'space' && s.y < 5 && speed > 25) {
       this.tmp.set(s.x + (Math.random() - 0.5) * 3, 0.3, s.z - 2);
       this.tmp2.set((Math.random() - 0.5) * 10, 6 + Math.random() * 8, -6);
       this.smoke.emit(this.tmp, this.tmp2, this.col.set(this.surfaceColor()), 1.6, 0.7, 3, 2);
@@ -288,6 +298,7 @@ export class Game {
 
     if (f.over) {
       this.mode = 'ended';
+      this.stage.setMotion(0);
       this.endTimer = f.finished ? 2.2 : 1.5;
       engineSound(0);
       this.rocket.setThrust(0, 0);
@@ -346,12 +357,29 @@ export class Game {
         this.shake = Math.max(this.shake, 0.5);
         break;
       case 'splash':
+        if (s.sunk > 0) {
+          // En el mar el misil no explota: entra en el agua levantando una columna y se hunde.
+          this.splash(at.setY(0.5), 160, 42);
+          this.effects.wave(this.tmp.copy(at).setY(0.4), 0xffffff, 14, true, 0.7);
+          sfx.hit();
+          haptics.heavy();
+          this.shake = 0.8;
+          break;
+        }
         this.splash(at.setY(0.5), 120, 34);
         this.explode(at, 7, true);
         this.debris.scorch(s.x, s.z, 5);
         sfx.explosion(0.8);
         haptics.heavy();
         this.shake = 1;
+        this.rocket.group.visible = false;
+        break;
+      case 'sunk':
+        // Última bocanada de burbujas y el misil desaparece en el fondo.
+        for (let i = 0; i < 40; i++) {
+          this.tmp2.set((Math.random() - 0.5) * 8, 6 + Math.random() * 10, (Math.random() - 0.5) * 8);
+          this.smoke.emit(at, this.tmp2, this.col.set(0xe8f6ff), 0.6 + Math.random(), 1 + Math.random(), 0.8, 0.7);
+        }
         this.rocket.group.visible = false;
         break;
       case 'airspaceOut':
@@ -495,7 +523,7 @@ export class Game {
       const speed = speedOf(s);
       if (this.mode === 'flight' || this.flight.finished) {
         const back = 17 + speed * 0.06;
-        this.tmp.set(s.x - Math.sin(s.yaw) * back, Math.max(3, s.y + 6.5 + speed * 0.015), s.z - Math.cos(s.yaw) * back);
+        this.tmp.set(s.x - Math.sin(s.yaw) * back, s.sunk > 0 ? 13 : Math.max(3, s.y + 6.5 + speed * 0.015), s.z - Math.cos(s.yaw) * back);
         this.camPos.lerp(this.tmp, Math.min(1, 5 * dt));
         this.camLook.lerp(this.tmp2.set(s.x + Math.sin(s.yaw) * 14, s.y + 1.5 + s.vy * 0.12, s.z + Math.cos(s.yaw) * 14), Math.min(1, 9 * dt));
         fov = 62 + Math.min(20, speed * 0.14);

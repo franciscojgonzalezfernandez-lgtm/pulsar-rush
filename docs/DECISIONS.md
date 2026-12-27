@@ -88,3 +88,12 @@ Detalle en `docs/REQUIREMENTS.md`. Decisiones tomadas al implementarla:
 - Las gemas, los aspectos y "sin anuncios" son comunes a todos los mundos.
 - Los packs de dinero y el dinero gratis por anuncio se ingresan en el mundo en el que estás.
 - Partidas ya empezadas: el saldo actual se queda en el mundo actual; los mundos archivados antes de este cambio vuelven con 0.
+
+## 31. Gráficos avanzados, mar con física propia y vertical solo en el mundo 2 (R40–R52)
+- Todos los parámetros gráficos viven en `src/game/gfx.ts`; la explicación y las tablas, en `docs/GRAPHICS.md`.
+- **Lanzamiento vertical** solo en el mundo 2 (`VERTICAL_LEVEL` en `src/core/worlds.ts`).
+- **El misil se hunde** en los mundos de mar: al tocar el agua ya no explota ni rebota; sigue 2,2 s bajo el agua frenándose y hundiéndose. Si en ese trayecto toca un submarino, lo destruye.
+- **Submarinos sumergidos**: todos van 2,5 m bajo la superficie con un marcador rojo flotando encima. Solo se alcanzan cayendo al agua sobre ellos; volando rasante se pasa por encima sin tocarlos.
+- **Barcos que flotan**: lancha, fragata y boya siguen el oleaje (misma fórmula que el shader). La plataforma está anclada. El oleaje no cambia la física del misil: la superficie de juego sigue siendo y = 0.
+- **Resolución adaptativa**: si el dispositivo no llega a ~38 fps se baja la resolución de render hasta 1x.
+- El cielo físico conserva la paleta de cada mundo (el tinte del aire sale de su color de cenit) para no perder el ambiente de tundra, atardecer o planeta rojo.

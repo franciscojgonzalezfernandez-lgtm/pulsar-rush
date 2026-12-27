@@ -11,7 +11,7 @@ export function simulateFlight(level: number, up: Upgrades, destroyed: number[] 
   const f = new Flight(specFor(up.engine, up.fuel, level), generateCourse(level), destroyed);
   let t = 0;
   while (!f.over && t < 600) {
-    const pitch = Math.max(-1, Math.min(1, (55 - f.state.y - f.state.vy * 1.2) / 30));
+    const pitch = Math.max(-1, Math.min(0.55, (380 - f.state.y - f.state.vy * 1.5) / 60));
     f.step({ thrust: true, steer: 0, pitch }, 1 / 60);
     t += 1 / 60;
   }

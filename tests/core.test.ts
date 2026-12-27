@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateCourse } from '../src/core/course';
-import { AD_BAR, BONUS_LEVEL, barMult, finishDistance, flightCash, fmt, upgradeCost, worldMult } from '../src/core/economy';
+import { AD_BAR, AD_ODDS, barPosFor, rollAdMult, BONUS_LEVEL, barMult, finishDistance, flightCash, fmt, upgradeCost, worldMult } from '../src/core/economy';
 import { Flight } from '../src/core/flight';
 import { initialState, specFor, step } from '../src/core/physics';
 import { advanceWorld, defaultSave, parseSave, switchWorld } from '../src/core/save';
@@ -180,5 +180,13 @@ describe('economy and progression', () => {
   it('tolerates corrupt or partial saves', () => {
     expect(parseSave('{{{')).toEqual(defaultSave());
     expect(parseSave('{"cash":7,"upgrades":{"fuel":2}}').upgrades).toEqual({ engine: 0, fuel: 2, income: 0 });
+  });
+
+  it('ad multiplier is a draw with decreasing odds that lands on its own segment', () => {
+    expect(AD_ODDS.reduce((a, o) => a + o.chance, 0)).toBeCloseTo(1);
+    for (let i = 1; i < AD_ODDS.length; i++) expect(AD_ODDS[i].chance).toBeLessThan(AD_ODDS[i - 1].chance);
+    expect(rollAdMult(0)).toBe(2);
+    expect(rollAdMult(0.999)).toBe(10);
+    for (const o of AD_ODDS) for (const pick of [0, 0.3, 0.6, 0.99]) expect(barMult(barPosFor(o.mult, pick))).toBe(o.mult);
   });
 });

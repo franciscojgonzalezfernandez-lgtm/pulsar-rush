@@ -44,8 +44,14 @@ Leyenda: ✅ hecho · 🔜 en curso · ⏳ pendiente
 - ✅ R32. **Gemas**: moneda que se compra con dinero real, para desbloquear aspectos especiales del misil y un último mundo.
 - ✅ R33. **Panel de fin de vuelo más profesional** (referencia: captura enviada por el dueño): bloques de distancia, multiplicador e ingreso del vuelo, bloque destacado de "objetivo destruido", total, y el medidor de multiplicador con cursor visible antes de pulsar el anuncio, con el "hasta cuánto" puedes ganar. Diseño propio con esa estructura.
 
+## Tanda del 28-12-2026 (segunda prueba en el móvil)
+- ✅ R34. **Dejar subir mucho más** antes del aviso de espacio aéreo, para que el jugador pruebe distintos ángulos (cambia R23).
+- ✅ R35. **Planear mucho menos**: vuelo más balístico y, al acabarse el combustible, caída más empicada (refuerza R25). Objetivo: más dinámico y divertido.
+- ✅ R36. **Controles más sensibles**: subir, bajar y girar más rápido con el mismo deslizamiento.
+- ✅ R37. El multiplicador del anuncio es **aleatorio**, no depende de la habilidad: la barra se ve antes, y tras el anuncio el cursor se detiene en un tramo sorteado (×2 45 %, ×3 30 %, ×6 18 %, ×10 7 %). Cambia R31.
+
 ## Estado de verificación
-- R9–R20 y R23–R33: comprobados con un bot en navegador de escritorio (capturas) y con tests de `src/core`.
+- R9–R20 y R23–R37: comprobados con un bot en navegador de escritorio (capturas) y con tests de `src/core`.
 - R21–R22 y el sonido de billetes de R27: el código se ejecuta sin errores; la banda sonora la ha aprobado el dueño (R26), los efectos nuevos están sin escuchar.
 - R32 (gemas): las compras son **simuladas**; conceden las gemas al instante sin cobrar. El cobro real llega con la Fase 4 (cuentas de tienda).
-- La tanda del 28-12 no se ha probado aún en un teléfono real.
+- R34–R37 no se han probado aún en un teléfono real; la sensibilidad de los controles (R36) solo se puede juzgar con el dedo.

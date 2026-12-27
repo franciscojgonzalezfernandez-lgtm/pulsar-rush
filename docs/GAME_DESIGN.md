@@ -4,12 +4,12 @@
 1. **Hangar**: el misil espera en la rampa. Abajo, tres mejoras; a los lados, tienda, ×2 por
    anuncio, cápsula de suministros y quitar anuncios. Flechas para volver a mundos superados.
 2. **Vuelo**: mantener pulsado = motor (gasta combustible); dedo a los lados = girar; dedo
-   abajo/arriba = subir/bajar el morro (invertido). Por encima de 220 m se sale del espacio aéreo: 4 s para volver
+   abajo/arriba = subir/bajar el morro (invertido). Por encima de 700 m se sale del espacio aéreo: 4 s para volver
    o el misil se pierde. Sin combustible el misil planea. Un impacto rasante y rápido rebota.
 3. **Objetivos**: al impactar, objetivo y misil explotan y el vuelo termina; paga al instante
    (los billetes vuelan a la banca). Destruido, no vuelve a aparecer en ese mundo.
 4. **Recompensa**: dinero por distancia × beneficio. Un medidor con cursor (×2, ×3, ×6, ×10) está a la
-   vista en el panel; al pulsar el anuncio se fija el multiplicador y se aplica al total. Intersticial cada 3 vuelos.
+   vista en el panel; tras ver el anuncio se sortea el multiplicador (×10 es el más raro) y se aplica al total. Intersticial cada 3 vuelos.
 5. **Mejorar** y repetir hasta cruzar la meta → mundo siguiente con misil nuevo desde cero
    (el dinero se conserva; los precios escalan ×2,5 por mundo). Una línea verde marca el récord.
 

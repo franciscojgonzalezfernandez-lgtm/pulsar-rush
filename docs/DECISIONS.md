@@ -70,3 +70,10 @@ Detalle en `docs/REQUIREMENTS.md`. Decisiones tomadas al implementarla:
 - **Medidor de multiplicador** en vez de ruleta: barra ×2 ×3 ×6 ×10 ×6 ×3 ×2 con cursor que la recorre; se ve desde que aparece el panel, junto al "hasta cuánto" se puede ganar, y el botón del anuncio muestra el multiplicador en vivo. Al pulsar se fija el tramo donde está el cursor. El cursor pasa el 44 % del tiempo en ×2, 30 % en ×3, 18 % en ×6 y 8 % en ×10.
 - **Gemas**: moneda de pago (packs de 80/250/700 por 1,99/4,99/9,99 €, precios provisionales). Compran cuatro aspectos del misil (60–120 gemas) y el último mundo, Isla Volcánica (300 gemas), que equivale en dificultad al mundo 8. Los packs de dinero del juego siguen existiendo aparte.
 - **Panel de fin de vuelo**: estructura tomada de la referencia del dueño (distancia, multiplicador, ingreso, objetivo destruido, total, medidor, anuncio), con diseño propio.
+
+## 28. Vuelo balístico, techo alto y sorteo del multiplicador (R34–R37)
+- **Techo del espacio aéreo**: 700 m, con 5 s para volver. Un misil de nivel medio subiendo a tope llega a unos 440 m, así que el aviso solo aparece con misiles muy mejorados que suben en vertical.
+- **Planeo**: la sustentación máxima baja al 50 % del peso con motor y al 20 % sin combustible (antes 88 % y 55 %). El vuelo es un arco: se gana distancia eligiendo el ángulo de subida, no planeando.
+- **Controles**: recorrido del dedo a la mitad (11 % del ancho para girar a tope, 7 % del alto para inclinar a tope), giro casi el doble de rápido y más rango de inclinación.
+- **Mejoras**: cada nivel aporta algo más (empuje +1,3, combustión +0,38 s) para mantener 15–33 vuelos por mundo con la física nueva.
+- **Multiplicador del anuncio**: sorteo puro (×2 45 %, ×3 30 %, ×6 18 %, ×10 7 %). La barra se ve antes; tras el anuncio el cursor frena hasta el tramo sorteado. Sustituye al cursor de habilidad de la decisión 27.

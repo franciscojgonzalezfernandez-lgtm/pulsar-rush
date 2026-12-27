@@ -91,3 +91,36 @@ export function fmt(n: number): string {
   }
   return (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : n.toFixed(0)) + units[u];
 }
+
+/** Probabilidad de cada multiplicador del anuncio: decreciente, ×10 es el más raro. */
+export const AD_ODDS = [
+  { mult: 2, chance: 0.45 },
+  { mult: 3, chance: 0.3 },
+  { mult: 6, chance: 0.18 },
+  { mult: 10, chance: 0.07 },
+];
+
+/** Sortea el multiplicador del anuncio. `roll` en 0..1. No depende de la habilidad del jugador. */
+export function rollAdMult(roll: number): number {
+  let acc = 0;
+  for (const o of AD_ODDS) {
+    acc += o.chance;
+    if (roll < acc) return o.mult;
+  }
+  return AD_ODDS[0].mult;
+}
+
+/** Posición 0..1 en la barra donde detener el cursor para un multiplicador dado. `pick` en 0..1 elige tramo y punto. */
+export function barPosFor(mult: number, pick: number): number {
+  const total = AD_BAR.reduce((a, b) => a + b.width, 0);
+  const spans: [number, number][] = [];
+  let x = 0;
+  for (const b of AD_BAR) {
+    if (b.mult === mult) spans.push([x / total, (x + b.width) / total]);
+    x += b.width;
+  }
+  const i = Math.min(spans.length - 1, Math.floor(pick * spans.length));
+  const [a, b] = spans[i];
+  const k = (pick * spans.length) % 1;
+  return a + (b - a) * (0.25 + 0.5 * k);
+}

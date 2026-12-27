@@ -11,6 +11,8 @@ import {
   fmt,
   incomeMult,
   barMult,
+  barPosFor,
+  rollAdMult,
   upgradeCost,
   worldMult,
   type UpgradeId,
@@ -397,7 +399,7 @@ export class UI {
         <div class="hint">${t.stopBar}</div>
       </div>
       <div class="upto" data-r="upto">${coinHtml()}${fmt(total)} → ${coinHtml()}<b>${fmt(total * maxMult)}</b></div>
-      <button class="btn ok" data-r="ad">${ic('ad', 'mini')}${t.watchFor} <b data-r="live">×2</b></button>
+      <button class="btn ok" data-r="ad">${ic('ad', 'mini')}${t.watchFor} <b>×2 – ×${maxMult}</b><span data-r="live" hidden></span></button>
       <button class="btn ${clearedNow ? 'pink' : 'ghost'}" data-r="ok">${clearedNow ? t.nextWorld : t.cont}</button>
     </div></div>`);
     const q = <T extends HTMLElement>(k: string) => wrap.querySelector<T>(`[data-r=${k}]`)!;
@@ -447,25 +449,44 @@ export class UI {
     adBtn.onclick = async () => {
       if (adBtn.disabled) return;
       adBtn.disabled = true;
-      running = false;
-      const m = barMult(pos);
-      sfx.tick();
-      q('meter').classList.add('locked');
       if (!(await ads.showRewarded())) {
         adBtn.disabled = false;
-        running = true;
-        q('meter').classList.remove('locked');
-        requestAnimationFrame(move);
         return;
       }
+      // El premio se sortea: no depende de cuándo se pulse.
+      const m = rollAdMult(Math.random());
+      const stop = barPosFor(m, Math.random());
+      running = false;
       s.cash += total * (m - 1);
       persist();
-      count(total, total * m);
-      total *= m;
-      q('upto').innerHTML = `<b class="won">×${m}</b>`;
-      sfx.win(m >= 10 ? 3 : m >= 6 ? 2 : m >= 3 ? 1 : 0);
       adBtn.remove();
-      window.setTimeout(() => billsFromBox(8 + m * 2), 400);
+      // El cursor da unas pasadas frenando hasta el tramo sorteado.
+      const from = pos;
+      const path = 2 + (stop - from);
+      const t1 = performance.now();
+      let lastTick = -1;
+      const settle = (now: number) => {
+        if (!wrap.isConnected) return;
+        const k = Math.min(1, (now - t1) / 2200);
+        const u = from + path * (1 - Math.pow(1 - k, 3));
+        const ph = ((u % 2) + 2) % 2;
+        const p = ph < 1 ? ph : 2 - ph;
+        cursor.style.left = `${p * 100}%`;
+        const seg = barMult(p);
+        if (seg !== lastTick) {
+          lastTick = seg;
+          sfx.tick();
+        }
+        if (k < 1) return requestAnimationFrame(settle);
+        cursor.style.left = `${stop * 100}%`;
+        q('meter').classList.add('locked');
+        count(total, total * m);
+        total *= m;
+        q('upto').innerHTML = `<b class="won">×${m}</b>`;
+        sfx.win(m >= 10 ? 3 : m >= 6 ? 2 : m >= 3 ? 1 : 0);
+        window.setTimeout(() => billsFromBox(8 + m * 2), 400);
+      };
+      requestAnimationFrame(settle);
     };
     q<HTMLButtonElement>('ok').onclick = async () => {
       sfx.click();

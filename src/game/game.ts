@@ -178,10 +178,10 @@ export class Game {
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!this.pressing) return;
-      const range = Math.max(60, canvas.clientWidth * 0.2);
+      const range = Math.max(36, canvas.clientWidth * 0.11);
       this.steer = Math.max(-1, Math.min(1, (e.clientX - this.anchorX) / range));
       // Eje vertical invertido, como una palanca de vuelo: dedo hacia abajo = morro arriba.
-      const rangeY = Math.max(70, canvas.clientHeight * 0.14);
+      const rangeY = Math.max(40, canvas.clientHeight * 0.07);
       this.pitchIn = Math.max(-1, Math.min(1, (e.clientY - this.anchorY) / rangeY));
     });
     const up = () => {
@@ -497,7 +497,7 @@ export class Game {
         const back = 17 + speed * 0.06;
         this.tmp.set(s.x - Math.sin(s.yaw) * back, Math.max(3, s.y + 6.5 + speed * 0.015), s.z - Math.cos(s.yaw) * back);
         this.camPos.lerp(this.tmp, Math.min(1, 5 * dt));
-        this.camLook.lerp(this.tmp2.set(s.x + Math.sin(s.yaw) * 14, s.y + 1.5, s.z + Math.cos(s.yaw) * 14), Math.min(1, 9 * dt));
+        this.camLook.lerp(this.tmp2.set(s.x + Math.sin(s.yaw) * 14, s.y + 1.5 + s.vy * 0.12, s.z + Math.cos(s.yaw) * 14), Math.min(1, 9 * dt));
         fov = 62 + Math.min(20, speed * 0.14);
       } else {
         // Vuelo terminado: órbita lenta alrededor del punto de caída.

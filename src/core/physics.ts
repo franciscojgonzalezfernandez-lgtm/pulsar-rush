@@ -24,8 +24,8 @@ export interface RocketSpec {
 export function specFor(engineLvl: number, fuelLvl: number, level = 1): RocketSpec {
   const w = Math.min(rank(level) - 1, 12);
   return {
-    thrust: 16 + 1.8 * w + 1.3 * engineLvl,
-    burnTime: 2.8 + 0.6 * w + 0.38 * fuelLvl,
+    thrust: 16 + 1.8 * w + 1.42 * engineLvl,
+    burnTime: 2.8 + 0.6 * w + 0.43 * fuelLvl,
     launchSpeed: 26 + 1.2 * w + 0.8 * engineLvl,
     // Mejorar el cohete mejora también su planeo.
     glide: 1 + 0.03 * engineLvl,
@@ -72,7 +72,10 @@ const DRAG = 0.0008;
 const LIFT = 0.0012;
 const MAX_LIFT = 0.5;
 /** Tope de sustentación con el depósito vacío. */
-const DEAD_LIFT = 0.2;
+const DEAD_LIFT = 0.04;
+/** Sin combustible: cuánto mando queda sobre la caída (fracción) y cuánto más frena el aire. */
+const DEAD_CONTROL = 0.25;
+const DEAD_DRAG = 1.7;
 /** Inclinación con motor: neutra y cuánto la cambia el dedo. */
 const CLIMB_PITCH = 0.2;
 const PITCH_RANGE = 0.62;
@@ -167,18 +170,18 @@ export function step(s: FlightState, spec: RocketSpec, input: FlightInput, dt: n
   }
   // Sustentación: a más velocidad, más planea.
   // Sin combustible la sustentación cae: el misil planea poco y acaba bajando.
-  const cap = s.fuel > 0 ? Math.min(0.7, MAX_LIFT + (spec.glide - 1) * 0.04) : Math.min(0.4, DEAD_LIFT + (spec.glide - 1) * 0.06);
+  const cap = s.fuel > 0 ? Math.min(0.7, MAX_LIFT + (spec.glide - 1) * 0.04) : Math.min(0.14, DEAD_LIFT + (spec.glide - 1) * 0.02);
   ay += Math.min(cap * G, LIFT * spec.glide * hs * hs);
   // Planeando, el dedo cambia sustentación por velocidad (subir frena, picar acelera).
   if (!thrusting && pin !== 0) {
-    const k = Math.min(0.45 * G, 0.0016 * hs * hs) * pin;
+    const k = Math.min(0.45 * G, 0.0016 * hs * hs) * pin * (s.fuel > 0 ? 1 : DEAD_CONTROL);
     ay += k;
     az -= Math.abs(k) * 0.35 * Math.sign(pin) * Math.cos(s.yaw);
     ax -= Math.abs(k) * 0.35 * Math.sign(pin) * Math.sin(s.yaw);
   }
   // Resistencia del aire.
   const sp = speedOf(s);
-  const drag = DRAG / Math.sqrt(spec.glide);
+  const drag = (DRAG / Math.sqrt(spec.glide)) * (s.fuel > 0 ? 1 : DEAD_DRAG);
   ax -= drag * sp * s.vx;
   ay -= drag * sp * s.vy;
   az -= drag * sp * s.vz;

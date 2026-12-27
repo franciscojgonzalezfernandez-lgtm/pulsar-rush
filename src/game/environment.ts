@@ -204,7 +204,8 @@ varying float vH;
 uniform vec3 uA, uB, uFog, uSun, uHorizon, uZenith, uSunDir, uRock, uRockTop;
 uniform float uTime, uKind, uFogDensity, uDisp, uFogSun;
 uniform vec4 uHole;
-uniform float uRipple, uRippleScale, uFoamStart, uFoam, uClarity;
+uniform float uRipple, uRippleScale, uFoamStart, uFoam, uClarity, uUnder;
+uniform vec3 uUnderSurf;
 ${NOISE}
 float landH(vec2 p, float near, float mid) {
   float h = fbm(p * 0.012) * 9.0;
@@ -276,6 +277,15 @@ void main() {
     col = mix(col, vec3(0.95), clamp(foam, 0.0, 1.0));
     // Mirando hacia abajo el agua deja ver lo que hay sumergido.
     alpha = clamp(1.0 - uClarity * (1.0 - fres) * (1.0 - foam) * smoothstep(900.0, 60.0, dist), 0.0, 1.0);
+    if (uUnder > 0.5) {
+      // Desde abajo: una ventana circular de luz (ventana de Snell) y, fuera de ella, el reflejo oscuro del fondo.
+      float up = clamp(-v.y, 0.0, 1.0);
+      float window = smoothstep(0.6, 0.82, up + (hC - 0.75) * 0.12);
+      float shimmer = 0.75 + 0.5 * smoothstep(0.55, 1.1, hC);
+      vec3 lightCol = uUnderSurf * shimmer + uSun * pow(max(dot(-v, uSunDir), 0.0), 24.0) * 1.5;
+      col = mix(uFog * (0.75 + 0.35 * hC), lightCol, window);
+      alpha = 1.0;
+    }
   } else {
     // ÓRBITA: el planeta visto desde arriba, con océanos, continentes y nubes.
     float ln = fbm(p * 0.0022 + 3.0);
@@ -318,6 +328,8 @@ export class Environment {
   private shadows = new Map<number, THREE.Mesh>();
   private record = new THREE.Group();
   private vertical = false;
+  private airFog = { color: new THREE.Color(), density: 0 };
+  private under = false;
   private waves: Wave[] = [];
   private surface: THREE.Mesh | null = null;
   private surfaceFollows = false;
@@ -391,7 +403,10 @@ export class Environment {
       uHalf: { value: new THREE.Vector2(1, 1) },
       uHole: { value: new THREE.Vector4(0, 0, 0, 0) },
       uDisp: { value: 0 },
+      uUnder: { value: 0 },
+      uUnderSurf: { value: c(GFX.underwater.surface) },
     };
+    this.airFog = { color: c(world.fog), density: fogDensity };
     scene.fog = new THREE.FogExp2(world.fog, fogDensity);
     scene.background = c(world.fog);
 
@@ -408,7 +423,7 @@ export class Environment {
     const defines = { HILL_OCTAVES: T.octaves };
     this.ground = new THREE.Mesh(
       new THREE.PlaneGeometry(12000, 12000, 1, 1).rotateX(-Math.PI / 2),
-      new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: this.uniforms, defines, fog: false, transparent: sea }),
+      new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: this.uniforms, defines, fog: false, transparent: sea, side: sea ? THREE.DoubleSide : THREE.FrontSide }),
     );
     this.ground.renderOrder = -2;
     this.group.add(this.ground);
@@ -421,7 +436,7 @@ export class Environment {
       this.uniforms.uHalf.value.set(T.width / 2, len / 2);
       this.surface = new THREE.Mesh(
         new THREE.PlaneGeometry(T.width, len, segX, segZ).rotateX(-Math.PI / 2),
-        new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: this.groundUniforms, defines, fog: false, transparent: sea }),
+        new THREE.ShaderMaterial({ vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, uniforms: this.groundUniforms, defines, fog: false, transparent: sea, side: sea ? THREE.DoubleSide : THREE.FrontSide }),
       );
       this.surface.frustumCulled = false;
       this.surface.renderOrder = -2;
@@ -728,6 +743,22 @@ export class Environment {
   waterHeight(x: number, z: number): number {
     if (!this.waves.length) return 0;
     return sampleWaves(this.waves, x, z, this.uniforms.uTime.value, this.wavePoint).y;
+  }
+
+  /** Cambia el ambiente al entrar o salir del agua: niebla densa verdeazulada y superficie vista desde abajo. */
+  setUnderwater(on: boolean) {
+    if (on === this.under || !this.waves.length) return;
+    this.under = on;
+    const fog = this.scene.fog as THREE.FogExp2;
+    const color = on ? new THREE.Color(GFX.underwater.color) : this.airFog.color;
+    const density = on ? GFX.underwater.fog : this.airFog.density;
+    fog.color.copy(color);
+    fog.density = density;
+    (this.scene.background as THREE.Color).copy(color);
+    (this.uniforms.uFog.value as THREE.Color).copy(color);
+    // La superficie se sigue viendo desde lejos bajo el agua: su niebla es más ligera.
+    this.uniforms.uFogDensity.value = on ? density * 0.35 : density;
+    this.uniforms.uUnder.value = on ? 1 : 0;
   }
 
   update(time: number, dt: number, focus: THREE.Vector3) {

@@ -67,8 +67,14 @@ Leyenda: ✅ hecho · 🔜 en curso · ⏳ pendiente
 - ✅ R51. El misil se hunde en el agua (no explota al tocarla).
 - ✅ R52. Submarinos sumergidos bajo el agua.
 
+## Tanda del 29-12-2026
+- ✅ R53. Con combustible vuela bien; **al acabarse cae de verdad**, casi sin planear (refuerza R25 y R35).
+- ✅ R54. El misil tiene una **estética y una evolución distintas en cada mundo**, acordes a su temática.
+- ✅ R55. Bajo el agua (mundos de mar) se ve **una vista submarina de verdad**, no un fondo azul.
+- ⏳ R56. Preparar el paso a **app de Android y de iOS** y la conexión con **redes de anuncios**. Plan en `docs/RELEASE.md`; pendiente de cuentas del dueño.
+
 ## Estado de verificación
-- R9–R20 y R23–R38 y R40–R52: comprobados (R39 con tests) con un bot en navegador de escritorio (capturas) y con tests de `src/core`.
+- R9–R20 y R23–R38 y R40–R55: comprobados (R39 con tests) con un bot en navegador de escritorio (capturas) y con tests de `src/core`.
 - R21–R22 y el sonido de billetes de R27: el código se ejecuta sin errores; la banda sonora la ha aprobado el dueño (R26), los efectos nuevos están sin escuchar.
 - R32 (gemas): las compras son **simuladas**; conceden las gemas al instante sin cobrar. El cobro real llega con la Fase 4 (cuentas de tienda).
 - El rendimiento de los gráficos nuevos (R41–R48) **no está medido en un teléfono**: las pruebas son con un navegador sin tarjeta gráfica. Hay resolución adaptativa y una lista de ajustes en `docs/GRAPHICS.md` por si va lento.

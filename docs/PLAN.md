@@ -55,3 +55,6 @@ Leyenda: ✅ hecho · 🔜 siguiente · ⏳ pendiente · 👤 requiere al dueño
 - El APK de pruebas se compila en la CI, pero no se ha instalado en ningún dispositivo.
 - La música y los efectos nuevos no los ha escuchado nadie todavía (se generan por código).
 - No se ha probado en ningún teléfono real ni se ha compilado iOS.
+
+
+El camino a las tiendas y a los anuncios reales está detallado en `docs/RELEASE.md`.

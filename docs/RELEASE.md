@@ -1,0 +1,51 @@
+# Camino a las tiendas y a los anuncios
+
+Estado: el juego ya está empaquetado con Capacitor (`android/`, `ios/`) y la CI genera un APK de
+pruebas. Anuncios y compras funcionan con simuladores detrás de una interfaz
+(`src/services/ads.ts`, `src/services/purchases.ts`): conectar los reales no toca el juego.
+
+## Qué solo puede hacer el dueño (cuentas y pagos)
+| Qué | Coste | Para qué | Nota |
+|---|---|---|---|
+| Cuenta de Google Play Console | 25 USD, pago único | Publicar en Android | Las cuentas personales nuevas deben pasar una prueba cerrada con 12 testers durante 14 días antes de publicar en producción. |
+| Apple Developer Program | 99 USD al año | Publicar en iOS | Hace falta también para firmar la app y probarla en un iPhone con TestFlight. |
+| Cuenta de AdMob (Google) | Gratis | Anuncios | Pide datos fiscales y de cobro. Los pagos empiezan al llegar al umbral mínimo. |
+| Cuenta de RevenueCat | Gratis hasta cierto volumen de ingresos | Compras (gemas, packs, sin anuncios) | Opcional pero recomendable: una sola integración para las dos tiendas. |
+| Decidir nombre y `appId` definitivos | — | Marca | El `appId` (`com.pulsarrush.game`) no se puede cambiar tras publicar. |
+| Datos del responsable para la política de privacidad | — | Requisito de ambas tiendas | Nombre o empresa y un correo de contacto. |
+
+## Recomendación de monetización
+- **Anuncios: AdMob con mediación.** AdMob como base y, dentro de su mediación, redes adicionales
+  (Meta Audience Network, Unity Ads, AppLovin) para que compitan por cada impresión. Se empieza solo
+  con AdMob y se añaden redes cuando haya tráfico. Plugin: `@capacitor-community/admob`.
+- **Formatos que ya usa el juego:** recompensado (medidor ×2–×10, dinero gratis, caja de suministros,
+  ×2 dinero) e intersticial cada 3 vuelos. No hay banners.
+- **Compras: RevenueCat** (`@revenuecat/purchases-capacitor`) para gemas, packs de dinero y "sin anuncios".
+- **Consentimiento:** mensaje de privacidad de Google (UMP) para Europa y permiso de seguimiento (ATT)
+  en iOS. Sin consentimiento se sirven anuncios no personalizados.
+
+## Fases
+1. **Preparación sin cuentas (se puede hacer ya)**
+   - Integrar AdMob con los identificadores de prueba oficiales de Google y el flujo de consentimiento.
+   - Integrar RevenueCat detrás de `purchases.ts` (queda inactivo hasta tener claves).
+   - Icono, pantalla de carga y orientación vertical fija en Android e iOS.
+   - CI: paquete de publicación de Android (AAB) y compilación de iOS en un runner macOS.
+   - Página de política de privacidad y `app-ads.txt` en la web del proyecto.
+   - Medir rendimiento en teléfonos reales y fijar la calidad gráfica por defecto.
+2. **Android (necesita Play Console y AdMob)**
+   - Crear la app en Play Console, firma de la app gestionada por Google, subir el AAB a prueba interna.
+   - Crear en AdMob la app y los bloques de anuncios (recompensado e intersticial) y poner sus identificadores.
+   - Productos de compra en Play Console y en RevenueCat.
+   - Prueba cerrada (12 testers, 14 días si la cuenta es personal y nueva) y después producción.
+3. **iOS (necesita Apple Developer)**
+   - Identificador de app, certificados y perfil; compilación firmada en CI; TestFlight.
+   - Etiquetas de privacidad, ATT, productos de compra en App Store Connect.
+   - Revisión de Apple.
+4. **Tras publicar**
+   - Añadir redes a la mediación, ajustar frecuencia de intersticiales y precios con datos reales.
+
+## Riesgos a tener en cuenta
+- **Clasificación por edades:** el juego trata de misiles y objetivos militares; el cuestionario de
+  contenido dará una edad recomendada superior a "para todos". No hay personas ni sangre.
+- **Rendimiento:** nubes volumétricas y posprocesado no están medidos en móviles de gama media.
+- **Secretos:** claves de firma y de API van en los secretos de GitHub, nunca en el repositorio.

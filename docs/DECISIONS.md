@@ -97,3 +97,8 @@ Detalle en `docs/REQUIREMENTS.md`. Decisiones tomadas al implementarla:
 - **Barcos que flotan**: lancha, fragata y boya siguen el oleaje (misma fórmula que el shader). La plataforma está anclada. El oleaje no cambia la física del misil: la superficie de juego sigue siendo y = 0.
 - **Resolución adaptativa**: si el dispositivo no llega a ~38 fps se baja la resolución de render hasta 1x.
 - El cielo físico conserva la paleta de cada mundo (el tinte del aire sale de su color de cenit) para no perder el ambiente de tundra, atardecer o planeta rojo.
+
+## 32. Caída sin combustible, misil por mundo y vista submarina (R53–R55)
+- **Sin combustible** la sustentación máxima baja al 4 % del peso (antes 20 %), el aire frena un 70 % más y el mando sobre la caída queda en un 25 %. Con combustible no cambia nada. Para compensar, cada nivel aporta algo más (empuje +1,42, combustión +0,43 s): 15–41 vuelos por mundo.
+- **Familias de misil** (`STYLES` en `src/game/rocket.ts`, asignadas en `src/core/worlds.ts`): crucero táctico (desierto), balístico de submarino (océano), lanzador orbital con cofia y paneles (órbita), interceptor de aguja con canards y ala delta (tundra), antibuque con toma de aire (atardecer), sonda de iones facetada con anillos luminosos (planeta rojo) y pesado (isla volcánica). Cada una gana piezas distintas al evolucionar. Los aspectos de pago cambian los colores, no la silueta.
+- **Vista submarina** (`GFX.underwater`): cuando la cámara entra en el agua siguiendo al misil cambian la niebla y el color, la superficie se ve desde abajo con su ventana de luz y un posprocesado añade ondulación, rayos de luz y penumbra.

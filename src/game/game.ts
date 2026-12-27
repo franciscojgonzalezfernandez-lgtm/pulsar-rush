@@ -133,7 +133,7 @@ export class Game {
     const w = worldFor(save.level);
     if (this.rocket) this.stage.scene.remove(this.rocket.group);
     const skin = SKINS.find((k) => k.id === save.skin) ?? w;
-    this.rocket = new Rocket(tierFor(save.upgrades), skin.hull, skin.nose, skin.band);
+    this.rocket = new Rocket(tierFor(save.upgrades), skin.hull, skin.nose, skin.band, w.rocket);
     this.stage.scene.add(this.rocket.group);
     this.poseOnPad();
   }
@@ -228,6 +228,11 @@ export class Game {
     if (this.mode === 'flight') this.updateFlight(dt);
     else if (this.mode === 'ended') this.updateEnded(dt);
     this.updateCamera(dt);
+    // Bajo el agua cambia todo el ambiente: niebla, luz y la superficie vista desde abajo.
+    const cam = this.stage.camera.position;
+    const under = worldFor(load().level).kind === 'sea' && cam.y < this.env.waterHeight(cam.x, cam.z) - 0.2;
+    this.env.setUnderwater(under);
+    this.stage.setUnderwater(under, this.time);
     this.effects.update(dt);
     this.smoke.update(dt);
     this.debris.update(dt);
@@ -523,7 +528,7 @@ export class Game {
       const speed = speedOf(s);
       if (this.mode === 'flight' || this.flight.finished) {
         const back = 17 + speed * 0.06;
-        this.tmp.set(s.x - Math.sin(s.yaw) * back, s.sunk > 0 ? 13 : Math.max(3, s.y + 6.5 + speed * 0.015), s.z - Math.cos(s.yaw) * back);
+        this.tmp.set(s.x - Math.sin(s.yaw) * back, s.sunk > 0 ? Math.min(-2.5, s.y + 4.5) : Math.max(3, s.y + 6.5 + speed * 0.015), s.z - Math.cos(s.yaw) * back);
         this.camPos.lerp(this.tmp, Math.min(1, 5 * dt));
         this.camLook.lerp(this.tmp2.set(s.x + Math.sin(s.yaw) * 14, s.y + 1.5 + s.vy * 0.12, s.z + Math.cos(s.yaw) * 14), Math.min(1, 9 * dt));
         fov = 62 + Math.min(20, speed * 0.14);

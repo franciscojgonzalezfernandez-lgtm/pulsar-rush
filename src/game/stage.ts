@@ -40,6 +40,41 @@ const MotionBlurShader = {
     }`,
 };
 
+/** Vista submarina: ondulación, pérdida de rojos, rayos de luz desde la superficie y penumbra hacia el fondo. */
+const UnderwaterShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    uTime: { value: 0 },
+    uTint: { value: new THREE.Color(GFX.underwater.color) },
+    uRays: { value: GFX.underwater.rays },
+    uWobble: { value: GFX.underwater.wobble },
+    uDarken: { value: GFX.underwater.darken },
+    uAbsorb: { value: GFX.underwater.absorb },
+  },
+  vertexShader: MotionBlurShader.vertexShader,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float uTime, uRays, uWobble, uDarken, uAbsorb;
+    uniform vec3 uTint;
+    varying vec2 vUv;
+    void main() {
+      vec2 uv = vUv + vec2(sin(vUv.y * 17.0 + uTime * 1.7), cos(vUv.x * 13.0 + uTime * 1.3)) * uWobble;
+      vec3 col = texture2D(tDiffuse, uv).rgb;
+      // El agua absorbe primero los rojos.
+      col *= vec3(1.0 - uAbsorb, 1.0 - uAbsorb * 0.18, 1.0);
+      col = mix(col, uTint, 0.16);
+      // Rayos de luz inclinados que se mueven despacio y se apagan hacia el fondo.
+      float a = (vUv.x - 0.5) * 1.5 + (1.0 - vUv.y) * 0.32;
+      float rays = max(0.0, sin(a * 21.0 + uTime * 0.55)) * max(0.0, sin(a * 8.7 - uTime * 0.35 + 1.3));
+      rays = rays * rays * smoothstep(0.15, 1.0, vUv.y);
+      col += vec3(0.55, 0.95, 1.0) * rays * uRays;
+      // Penumbra hacia abajo y en las esquinas.
+      col *= mix(1.0 - uDarken, 1.0, smoothstep(0.0, 0.85, vUv.y));
+      col *= 1.0 - 0.35 * dot(vUv - 0.5, vUv - 0.5) * 2.0;
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+};
+
 /** Renderizador, cámara y posprocesado (bloom y desenfoque de movimiento) compartidos por todo el juego. */
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
@@ -48,6 +83,7 @@ export class Stage {
   private composer: EffectComposer;
   private bloom: UnrealBloomPass;
   private blur: ShaderPass | null = null;
+  private water: ShaderPass;
   private ratio = GFX.quality.maxPixelRatio;
   private slow = 0;
   private frames = 0;
@@ -65,9 +101,18 @@ export class Stage {
       this.blur.enabled = false;
       this.composer.addPass(this.blur);
     }
+    this.water = new ShaderPass(UnderwaterShader);
+    this.water.enabled = false;
+    this.composer.addPass(this.water);
     this.composer.addPass(new OutputPass());
     this.resize();
     window.addEventListener('resize', () => this.resize());
+  }
+
+  /** Activa la vista submarina mientras la cámara está bajo el agua. */
+  setUnderwater(on: boolean, time: number) {
+    this.water.enabled = on;
+    this.water.uniforms.uTime.value = time;
   }
 
   /** `speedKmh` decide cuánto se desenfoca; el resto del tiempo el pase está apagado y no cuesta nada. */

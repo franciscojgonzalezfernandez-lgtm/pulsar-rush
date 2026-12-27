@@ -91,6 +91,21 @@ export const GFX = {
     floatTilt: 0.8,
   },
 
+  /** Vista submarina (mundos de mar): lo que se ve cuando la cámara entra en el agua con el misil. */
+  underwater: {
+    /** Color del agua y densidad de su niebla (más = menos visibilidad; 0.02 ≈ 100 m). */
+    color: 0x0b5c6e,
+    fog: 0.016,
+    /** Color de la superficie vista desde abajo dentro de la "ventana" de luz. */
+    surface: 0x7fe0e6,
+    /** Rayos de luz que bajan desde la superficie, ondulación de la imagen y oscurecimiento hacia el fondo. */
+    rays: 0.32,
+    wobble: 0.0045,
+    darken: 0.5,
+    /** Cuánto rojo se pierde bajo el agua (0 = nada, 1 = todo). */
+    absorb: 0.5,
+  },
+
   /** 5 · Nubes volumétricas: capa de nubes recorrida rayo a rayo en el shader del cielo. */
   clouds: {
     /** Pasos por rayo (calidad/coste) y pasos de luz hacia el sol (sombras propias). */

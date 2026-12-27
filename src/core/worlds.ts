@@ -19,8 +19,12 @@ export interface TargetDef {
   weight: number;
 }
 
+/** Familia de misil de cada mundo: cambia la silueta y las piezas que gana al evolucionar. */
+export type RocketStyle = 'missile' | 'slbm' | 'launcher' | 'interceptor' | 'skimmer' | 'ion' | 'heavy';
+
 export interface World {
   kind: ThemeKind;
+  rocket: RocketStyle;
   name: { es: string; en: string };
   zenith: number;
   horizon: number;
@@ -69,42 +73,42 @@ const SPACE_TARGETS: TargetDef[] = [
 
 export const WORLDS: World[] = [
   {
-    kind: 'land', name: { es: 'DESIERTO', en: 'DESERT' },
+    rocket: 'missile', kind: 'land', name: { es: 'DESIERTO', en: 'DESERT' },
     zenith: 0x2f6fc4, horizon: 0xd9e6f2, sun: 0xfff1d6, fog: 0xcfd9e2,
     groundA: 0xc9a66b, groundB: 0xa9814d, rock: 0x8a5a3c, rockTop: 0xc98f5f,
     hull: 0x5d6b3c, nose: 0x2b2f24, band: 0xe8c23a, ui: 0xffb347, ui2: 0xff6a3d,
     sunHeight: 0.55, clouds: 0.45, targets: LAND_TARGETS, obstacle: { model: 'rock', r: 9, h: [30, 75] },
   },
   {
-    kind: 'sea', name: { es: 'OCÉANO', en: 'OCEAN' },
+    rocket: 'slbm', kind: 'sea', name: { es: 'OCÉANO', en: 'OCEAN' },
     zenith: 0x1f5fae, horizon: 0xcfe4f3, sun: 0xfff6e0, fog: 0xbcd3e4,
     groundA: 0x0d3b66, groundB: 0x1b6a8f, rock: 0x5b5f57, rockTop: 0x4f7a3f,
     hull: 0xc9ced6, nose: 0xff6a1f, band: 0x1d2f4f, ui: 0x4fd8ff, ui2: 0xffb347,
     sunHeight: 0.42, clouds: 0.55, targets: SEA_TARGETS, obstacle: { model: 'rock', r: 10, h: [25, 60] },
   },
   {
-    kind: 'space', name: { es: 'ÓRBITA', en: 'ORBIT' },
+    rocket: 'launcher', kind: 'space', name: { es: 'ÓRBITA', en: 'ORBIT' },
     zenith: 0x01030a, horizon: 0x3a7bd5, sun: 0xffffff, fog: 0x4f8fdc,
     groundA: 0x1f5fae, groundB: 0xf2f6fa, rock: 0x6a6560, rockTop: 0x8c857c,
     hull: 0xf2f2f2, nose: 0xd8a52b, band: 0x15171c, ui: 0xb79bff, ui2: 0x4fd8ff,
     sunHeight: 0.3, clouds: 0, targets: SPACE_TARGETS, obstacle: { model: 'asteroid', r: 11, h: [0, 0], air: [10, 60] },
   },
   {
-    kind: 'land', name: { es: 'TUNDRA', en: 'TUNDRA' },
+    rocket: 'interceptor', kind: 'land', name: { es: 'TUNDRA', en: 'TUNDRA' },
     zenith: 0x4a78a8, horizon: 0xe9eef2, sun: 0xfff8ee, fog: 0xdfe6ec,
     groundA: 0xe6edf2, groundB: 0xb8c6d1, rock: 0x6c7a86, rockTop: 0xf4f8fb,
     hull: 0xdfe3e6, nose: 0x30343a, band: 0xc0392b, ui: 0x9fe3ff, ui2: 0xff6a3d,
     sunHeight: 0.3, clouds: 0.65, targets: LAND_TARGETS, obstacle: { model: 'rock', r: 9, h: [30, 80] },
   },
   {
-    kind: 'sea', name: { es: 'MAR AL ATARDECER', en: 'SUNSET SEA' },
+    rocket: 'skimmer', kind: 'sea', name: { es: 'MAR AL ATARDECER', en: 'SUNSET SEA' },
     zenith: 0x2a2f6b, horizon: 0xffb07a, sun: 0xffd9a0, fog: 0xd9a58a,
     groundA: 0x1a2550, groundB: 0x7a4a5a, rock: 0x3f3a44, rockTop: 0x5a4a3a,
     hull: 0x3a4250, nose: 0xe8c23a, band: 0xc0392b, ui: 0xffb347, ui2: 0xff5a7a,
     sunHeight: 0.13, clouds: 0.5, targets: SEA_TARGETS, obstacle: { model: 'rock', r: 10, h: [25, 65] },
   },
   {
-    kind: 'space', name: { es: 'PLANETA ROJO', en: 'RED PLANET' },
+    rocket: 'ion', kind: 'space', name: { es: 'PLANETA ROJO', en: 'RED PLANET' },
     zenith: 0x040208, horizon: 0xd5683a, sun: 0xfff2e0, fog: 0x2a120c,
     groundA: 0xa8452a, groundB: 0xe0a070, rock: 0x5a4038, rockTop: 0x8a6a5a,
     hull: 0x2b2f38, nose: 0xc0392b, band: 0xf2f2f2, ui: 0xff8a5c, ui2: 0xb79bff,
@@ -114,7 +118,7 @@ export const WORLDS: World[] = [
 
 /** Mundo final de pago (gemas): isla volcánica. */
 export const BONUS_WORLD: World = {
-  kind: 'land', name: { es: 'ISLA VOLCÁNICA', en: 'VOLCANO ISLAND' },
+  rocket: 'heavy', kind: 'land', name: { es: 'ISLA VOLCÁNICA', en: 'VOLCANO ISLAND' },
   zenith: 0x3a2030, horizon: 0xf08a4a, sun: 0xffc27a, fog: 0x8a5a4a,
   groundA: 0x3a3230, groundB: 0x1c1817, rock: 0x241d1c, rockTop: 0xc2491c,
   hull: 0x1a1a1e, nose: 0xd9a52b, band: 0xc0392b, ui: 0xff7a3d, ui2: 0xffd23a,

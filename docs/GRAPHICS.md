@@ -81,6 +81,21 @@ sumergidos** y el misil hundiéndose.
 Reglas de juego relacionadas (en `src/core/physics.ts`): `SINK_TIME` 2,2 s bajo el agua, `SINK_DEPTH` 45 m;
 profundidad de los submarinos `SUB_DEPTH` 2,5 m en `src/core/course.ts`.
 
+## 4b · Vista submarina — `GFX.underwater`
+**Cómo:** cuando la cámara baja del nivel del agua, la niebla de la escena pasa a ser densa y
+verdeazulada, el mar se dibuja también por debajo (ventana de luz de Snell rodeada del reflejo oscuro
+del fondo) y un pase de posprocesado ondula la imagen, quita rojos, añade rayos de luz y oscurece hacia
+el fondo. Código: `setUnderwater` en `environment.ts` y `UnderwaterShader` en `stage.ts`.
+
+| Parámetro | Valor | Qué hace |
+|---|---|---|
+| `color` / `fog` | 0x0b5c6e / 0.016 | Color del agua y densidad (0.016 ≈ 120 m de visibilidad). |
+| `surface` | 0x7fe0e6 | Color de la superficie vista desde abajo. |
+| `rays` | 0.32 | Intensidad de los rayos de luz. |
+| `wobble` | 0.0045 | Ondulación de la imagen. |
+| `darken` | 0.5 | Penumbra hacia el fondo. |
+| `absorb` | 0.5 | Rojo que se pierde. |
+
 ## 5 · Nubes volumétricas — `GFX.clouds`
 **Cómo:** *ray marching*. Por cada píxel del cielo se avanza a pasos por una capa de nubes real (entre
 `base` y `top`), midiendo la densidad con ruido 3D. En cada punto con nube se lanzan unos pasos hacia

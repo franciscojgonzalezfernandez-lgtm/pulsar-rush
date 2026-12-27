@@ -68,7 +68,7 @@ pruebas. Anuncios y compras funcionan con simuladores detrás de una interfaz
 - Los anuncios y el consentimiento no se han visto funcionar en un dispositivo: el código compila y sigue la API del plugin, pero falta instalar el APK en un teléfono.
 - Los identificadores de prueba de AdMob están escritos de memoria; hay que contrastarlos con la documentación de Google al crear la cuenta.
 - RevenueCat no se ha ejecutado nunca (no hay claves).
-- **La compilación de iOS no está comprobada**: el primer intento en la CI se canceló porque GitHub no asignó una máquina macOS (falta de capacidad), no por un error del proyecto. El flujo `iOS` se lanza a mano.
+- iOS: el proyecto **compila para el simulador** en la CI (flujo `iOS`, de lanzamiento manual porque las máquinas macOS de GitHub tienen cola). No se ha ejecutado en un iPhone ni firmado.
 
 ## Riesgos a tener en cuenta
 - **Clasificación por edades:** el juego trata de misiles y objetivos militares; el cuestionario de

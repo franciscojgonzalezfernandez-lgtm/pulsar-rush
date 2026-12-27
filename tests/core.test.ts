@@ -1,86 +1,112 @@
 import { describe, expect, it } from 'vitest';
-import { applyGate, chargeGate, gateLabel, isGood } from '../src/core/gates';
-import { generateStage } from '../src/core/level';
-import { fmt, runCredits, startPower, upgradeCost } from '../src/core/economy';
-import { tierFor } from '../src/core/evolution';
+import { generateCourse } from '../src/core/course';
+import { finishDistance, flightCash, fmt, upgradeCost, worldMult } from '../src/core/economy';
+import { Flight } from '../src/core/flight';
+import { initialState, specFor, step } from '../src/core/physics';
 import { defaultSave, parseSave } from '../src/core/save';
+import { simulateFlight, simulateLevel } from '../src/core/sim';
+import { tierFor, worldFor } from '../src/core/worlds';
 
-describe('gates', () => {
-  it('applies operations and never goes negative', () => {
-    expect(applyGate(10, { kind: 'add', value: 5 })).toBe(15);
-    expect(applyGate(3, { kind: 'add', value: -8 })).toBe(1);
-    expect(applyGate(1, { kind: 'div', value: 2 })).toBe(1);
-    expect(applyGate(7, { kind: 'mul', value: 3 })).toBe(21);
-    expect(applyGate(7, { kind: 'div', value: 2 })).toBe(3);
-    expect(applyGate(7, { kind: 'rate', value: 15 })).toBe(7);
+describe('physics', () => {
+  it('thrust burns fuel and coasting does not', () => {
+    const spec = specFor(0, 0);
+    const a = initialState(spec);
+    for (let i = 0; i < 60; i++) step(a, spec, { thrust: true, steer: 0 }, 1 / 60);
+    expect(a.fuel).toBeLessThan(1);
+    const b = initialState(spec);
+    for (let i = 0; i < 60; i++) step(b, spec, { thrust: false, steer: 0 }, 1 / 60);
+    expect(b.fuel).toBe(1);
+    expect(a.z).toBeGreaterThan(b.z);
   });
-  it('charging turns a bad add gate into a good one', () => {
-    const g = { kind: 'add' as const, value: -2 };
-    expect(isGood(g)).toBe(false);
-    chargeGate(g);
-    chargeGate(g);
-    expect(isGood(g)).toBe(true);
-    expect(gateLabel(g)).toBe('+0');
-    expect(chargeGate({ kind: 'mul', value: 2 })).toBe(false);
-    for (let i = 0; i < 100; i++) chargeGate(g);
-    expect(g.value).toBe(8);
+  it('steering moves the rocket sideways and stays inside the lane', () => {
+    const spec = specFor(10, 10);
+    const s = initialState(spec);
+    for (let i = 0; i < 600 && s.alive; i++) step(s, spec, { thrust: true, steer: 1 }, 1 / 60);
+    expect(s.x).toBeGreaterThan(20);
+    expect(Math.abs(s.x)).toBeLessThanOrEqual(85);
+  });
+  it('every flight ends on the surface', () => {
+    const spec = specFor(3, 3);
+    const s = initialState(spec);
+    let n = 0;
+    while (s.alive && n++ < 60 * 300) step(s, spec, { thrust: true, steer: 0 }, 1 / 60);
+    expect(s.alive).toBe(false);
+    expect(s.y).toBe(0);
+  });
+  it('each upgrade flies farther', () => {
+    const base = simulateFlight(1, { engine: 2, fuel: 2, glide: 2, income: 0 }).distance;
+    expect(simulateFlight(1, { engine: 3, fuel: 2, glide: 2, income: 0 }).distance).toBeGreaterThan(base);
+    expect(simulateFlight(1, { engine: 2, fuel: 3, glide: 2, income: 0 }).distance).toBeGreaterThan(base);
+    expect(simulateFlight(1, { engine: 2, fuel: 2, glide: 3, income: 0 }).distance).toBeGreaterThan(base);
   });
 });
 
-describe('level generation', () => {
-  it('is deterministic and well formed for many stages', () => {
-    for (let s = 1; s <= 40; s++) {
-      const a = generateStage(s);
-      expect(a).toEqual(generateStage(s));
-      expect(a.coreHp).toBeGreaterThan(0);
-      expect(a.rows[0].kind).toBe('gates');
-      for (const r of a.rows) {
-        if (r.kind === 'blocks') {
-          expect(r.hp).toHaveLength(5);
-          expect(r.hp.every((h) => h >= 0 && Number.isFinite(h))).toBe(true);
-        }
-      }
+describe('course and flight', () => {
+  it('is deterministic and stays inside the lane', () => {
+    for (let l = 1; l <= 12; l++) {
+      const c = generateCourse(l);
+      expect(c).toEqual(generateCourse(l));
+      expect(c.finish).toBe(finishDistance(l));
+      expect(c.items.length).toBeGreaterThan(10);
+      expect(c.items.every((i) => Math.abs(i.x) < 85 && i.z < c.finish)).toBe(true);
     }
   });
-  it('first row always offers a good gate', () => {
-    for (let s = 1; s <= 40; s++) {
-      const r = generateStage(s).rows[0];
-      if (r.kind !== 'gates') throw new Error('expected gates');
-      expect(isGood(r.left) || isGood(r.right)).toBe(true);
-    }
+  it('fuel tanks refuel and targets are counted', () => {
+    const c = generateCourse(1);
+    c.items = [
+      { id: 0, kind: 'fuel', model: 'fuel', x: 0, y: 30, z: 20, r: 60, h: 0, value: 0, rot: 0 },
+      { id: 1, kind: 'target', model: 'heli', x: 0, y: 30, z: 40, r: 60, h: 0, value: 2, rot: 0 },
+    ];
+    const f = new Flight(specFor(5, 0), c);
+    const types: string[] = [];
+    for (let i = 0; i < 240 && !f.over; i++) types.push(...f.step({ thrust: true, steer: 0 }, 1 / 60).map((e) => e.type));
+    expect(types).toContain('fuel');
+    expect(types).toContain('target');
+    expect(f.pickups).toBe(1);
+    expect(f.targetValue).toBe(2);
+    expect(f.targets).toBe(1);
   });
-  it('gets harder with the stage', () => {
-    expect(generateStage(20).coreHp).toBeGreaterThan(generateStage(1).coreHp);
+  it('a strong rocket reaches the finish line', () => {
+    const r = simulateFlight(1, { engine: 30, fuel: 30, glide: 30, income: 0 });
+    expect(r.finished).toBe(true);
   });
 });
 
-describe('economy', () => {
-  it('costs and power grow monotonically', () => {
-    for (let l = 0; l < 30; l++) {
-      expect(upgradeCost('power', l + 1)).toBeGreaterThan(upgradeCost('power', l));
-      expect(startPower(l + 1)).toBeGreaterThan(startPower(l));
+describe('economy and progression', () => {
+  it('costs grow with level and world', () => {
+    expect(upgradeCost('engine', 5, 1)).toBeGreaterThan(upgradeCost('engine', 4, 1));
+    expect(upgradeCost('engine', 0, 2)).toBeGreaterThan(upgradeCost('engine', 0, 1));
+    expect(worldMult(1)).toBe(1);
+  });
+  it('pays more for distance, targets and finishing', () => {
+    const base = { level: 1, distance: 500, targets: 0, finished: false };
+    expect(flightCash({ ...base, distance: 900 }, 0)).toBeGreaterThan(flightCash(base, 0));
+    expect(flightCash({ ...base, targets: 3 }, 0)).toBeGreaterThan(flightCash(base, 0));
+    expect(flightCash({ ...base, finished: true }, 0)).toBeGreaterThan(flightCash(base, 0));
+    expect(flightCash(base, 4)).toBeGreaterThan(flightCash(base, 0));
+  });
+  it('every world can be cleared in a reasonable number of flights', () => {
+    for (const level of [1, 2, 3, 6, 12]) {
+      const r = simulateLevel(level);
+      expect(r.finished).toBe(true);
+      expect(r.flights).toBeGreaterThanOrEqual(10);
+      expect(r.flights).toBeLessThanOrEqual(40);
     }
   });
-  it('rewards clearing more than failing', () => {
-    const base = { stage: 3, progress: 1, blocksDestroyed: 4, coreFraction: 0.5, cleared: false };
-    expect(runCredits({ ...base, coreFraction: 1, cleared: true }, 0)).toBeGreaterThan(runCredits(base, 0));
-    expect(runCredits(base, 5)).toBeGreaterThan(runCredits(base, 0));
-  });
-  it('formats numbers', () => {
+  it('formats numbers and evolves the rocket', () => {
     expect(fmt(999)).toBe('999');
     expect(fmt(1500)).toBe('1.50K');
-    expect(fmt(2_500_000)).toBe('2.50M');
+    expect(tierFor({ engine: 0, fuel: 0, glide: 0 })).toBe(0);
+    expect(tierFor({ engine: 40, fuel: 40, glide: 40 })).toBe(5);
   });
-});
-
-describe('evolution and save', () => {
-  it('picks tiers by power', () => {
-    expect(tierFor(0).id).toBe(0);
-    expect(tierFor(15).id).toBe(1);
-    expect(tierFor(1e9).id).toBe(5);
+  it('changes theme every world and gets longer', () => {
+    expect([1, 2, 3].map((l) => worldFor(l).kind)).toEqual(['land', 'sea', 'space']);
+    expect(finishDistance(1)).toBe(5000);
+    expect(finishDistance(3)).toBe(6000);
+    for (let l = 1; l <= 6; l++) expect(generateCourse(l).items.filter((i) => i.kind === 'target').length).toBeGreaterThan(15);
   });
   it('tolerates corrupt or partial saves', () => {
     expect(parseSave('{{{')).toEqual(defaultSave());
-    expect(parseSave('{"credits":7,"upgrades":{"rate":2}}').upgrades).toEqual({ power: 0, rate: 2, earn: 0 });
+    expect(parseSave('{"cash":7,"upgrades":{"fuel":2}}').upgrades).toEqual({ engine: 0, fuel: 2, glide: 0, income: 0 });
   });
 });

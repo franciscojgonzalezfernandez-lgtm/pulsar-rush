@@ -28,3 +28,20 @@
 - Nombre definitivo y `appId` (antes de la primera subida a tienda).
 - Titular de las cuentas de desarrollador: persona física o empresa (afecta a impuestos y a cómo aparece el vendedor).
 - Precio de "sin anuncios" (propuesta: 2,99 €).
+
+## 22. Cambio de concepto: juego 3D de lanzamiento y distancia
+Tras ver el vídeo de referencia del dueño, el juego 2D de puertas se sustituye por un juego 3D:
+lanzar, propulsar manteniendo pulsado, girar deslizando, llegar lejos y mejorar. Se reescribe con
+three.js (se elimina Phaser). La referencia se usa solo para mecánicas y ritmo; modelos,
+escenarios, interfaz y niveles son propios.
+
+## 23. Estética realista por temáticas (se abandona el neón)
+Petición del dueño: mundos realistas que cambian de temática (1 tierra, 2 mar/submarinos,
+3 espacio, y así), cada uno con su misil y sus objetivos (tanques, torres, aviones aparcados,
+radares, antenas, barcos, submarinos, naves). Meta a 5.000 m, +500 m por mundo.
+
+## 24. Cuatro mejoras: motor, combustible, planeo y beneficio
+"Planeo" es la "flotabilidad" pedida por el dueño. El misil se reinicia en cada mundo.
+
+## 25. Todo procedural
+Modelos con primitivas y superficies por shader: cero archivos de arte, build de ~170 kB gzip.

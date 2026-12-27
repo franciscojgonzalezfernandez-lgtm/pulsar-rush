@@ -1,56 +1,55 @@
-export type UpgradeId = 'power' | 'rate' | 'earn';
-export const UPGRADE_IDS: UpgradeId[] = ['power', 'rate', 'earn'];
+export type UpgradeId = 'engine' | 'fuel' | 'glide' | 'income';
+export const UPGRADE_IDS: UpgradeId[] = ['engine', 'fuel', 'glide', 'income'];
 export type Upgrades = Record<UpgradeId, number>;
+export const MAX_LEVEL = 40;
 
-const BASE_COST: Record<UpgradeId, number> = { power: 40, rate: 60, earn: 50 };
-const GROWTH: Record<UpgradeId, number> = { power: 1.22, rate: 1.26, earn: 1.24 };
+const BASE_COST: Record<UpgradeId, number> = { engine: 60, fuel: 45, glide: 55, income: 80 };
+const GROWTH: Record<UpgradeId, number> = { engine: 1.2, fuel: 1.2, glide: 1.21, income: 1.23 };
 
-export function upgradeCost(id: UpgradeId, level: number): number {
-  return Math.round(BASE_COST[id] * Math.pow(GROWTH[id], level));
+/** Cada mundo multiplica precios y premios: el cohete empieza de cero pero los números crecen. */
+export function worldMult(level: number): number {
+  return Math.pow(2.5, level - 1);
 }
 
-export function startPower(level: number): number {
-  return Math.round(5 * Math.pow(1.13, level)) + level;
+export function upgradeCost(id: UpgradeId, lvl: number, level: number): number {
+  return Math.round(BASE_COST[id] * Math.pow(GROWTH[id], lvl) * worldMult(level));
 }
 
-/** Multiplicador de cadencia de disparo. */
-export function fireRateMult(level: number): number {
-  return 1 + 0.07 * level;
+export function incomeMult(lvl: number): number {
+  return 1 + 0.15 * lvl;
 }
 
-export function earnMult(level: number): number {
-  return 1 + 0.1 * level;
+/** Distancia a la meta de cada mundo, en metros. */
+export function finishDistance(level: number): number {
+  return 5000 + 500 * (Math.min(level, 11) - 1);
 }
 
-/** Potencia de referencia con la que se diseña cada etapa. */
-export function basePower(stage: number): number {
-  return Math.round(5 * Math.pow(1.2, stage - 1));
+export const CASH_PER_METER = 0.4;
+export const TARGET_CASH = 30;
+
+export interface FlightResult {
+  level: number;
+  distance: number;
+  /** Suma de valores de los objetivos destruidos. */
+  targets: number;
+  finished: boolean;
 }
 
-export function stageReward(stage: number): number {
-  return Math.round(60 * Math.pow(1.2, stage - 1));
+export function flightCash(r: FlightResult, incomeLvl: number): number {
+  const raw = r.distance * CASH_PER_METER + r.targets * TARGET_CASH + (r.finished ? finishDistance(r.level) * 0.5 : 0);
+  return Math.round(raw * incomeMult(incomeLvl) * worldMult(r.level));
 }
 
-export interface RunStats {
-  stage: number;
-  /** 0..1 del recorrido completado: garantiza ingresos aunque la partida salga mal. */
-  progress: number;
-  blocksDestroyed: number;
-  coreFraction: number; // 0..1 de daño hecho al núcleo
-  cleared: boolean;
-}
-
-export function runCredits(s: RunStats, earnLevel: number): number {
-  const r = stageReward(s.stage);
-  const raw = r * 0.25 * s.progress + s.blocksDestroyed * Math.ceil(r * 0.03) + r * s.coreFraction + (s.cleared ? r * 0.5 : 0);
-  return Math.round(raw * earnMult(earnLevel));
-}
-
-/** Bonus por anuncio en el menú: créditos ×2 durante unas partidas. */
+/** Bonus por anuncio en el hangar: dinero ×2 durante unos vuelos. */
 export const BOOST_RUNS = 3;
 export const BOOST_MULT = 2;
-/** Multiplicador del anuncio recompensado al terminar la partida. */
+/** Multiplicador del anuncio recompensado al terminar el vuelo. */
 export const REWARD_MULT = 3;
+/** Cápsula de suministros gratuita. */
+export const CRATE_COOLDOWN_MS = 2 * 60 * 60 * 1000;
+export function crateCash(level: number): number {
+  return Math.round(400 * worldMult(level));
+}
 
 export function fmt(n: number): string {
   if (n < 1000) return String(Math.floor(n));

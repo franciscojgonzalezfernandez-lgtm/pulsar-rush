@@ -1,79 +1,39 @@
-import { earnMult, fireRateMult, runCredits, startPower, upgradeCost, UPGRADE_IDS, type Upgrades } from './economy';
-import { tierFor } from './evolution';
-import { applyGate, MAX_CHARGES, type Gate } from './gates';
-import { generateStage } from './level';
-import { BASE_FIRE_INTERVAL, CORE_TIME, ROW_GAP, SCROLL_SPEED } from './tuning';
+import { generateCourse } from './course';
+import { flightCash, UPGRADE_IDS, upgradeCost, MAX_LEVEL, type Upgrades } from './economy';
+import { Flight } from './flight';
+import { specFor } from './physics';
 
-/**
- * Simulador abstracto de un jugador "medio": elige casi siempre la mejor puerta,
- * carga un poco las de suma y acierta parte de los disparos. Sirve para medir la
- * curva de progreso sin ejecutar el motor gráfico.
- */
-export interface SimSkill {
-  /** Probabilidad de elegir la mejor puerta. */
-  gateAccuracy: number;
-  /** Fracción de disparos que impactan donde el jugador quiere. */
-  aim: number;
-}
-export const AVERAGE: SimSkill = { gateAccuracy: 0.85, aim: 0.55 };
-
-const score = (p: number, g: Gate) => (g.kind === 'rate' ? p * 1.1 : applyGate(p, g));
-
-export function simulateRun(stage: number, up: Upgrades, skill: SimSkill, rand: () => number) {
-  const st = generateStage(stage);
-  let power = startPower(up.power);
-  let rate = fireRateMult(up.rate);
-  let blocks = 0;
-  const rowTime = ROW_GAP / SCROLL_SPEED;
-  for (const row of st.rows) {
-    const shots = (rowTime / BASE_FIRE_INTERVAL) * rate * tierFor(power).bolts * skill.aim;
-    if (row.kind === 'gates') {
-      const charge = (g: Gate): Gate =>
-        g.kind === 'add' ? { kind: 'add', value: g.value + Math.min(MAX_CHARGES, Math.round(shots * 0.5)) * (g.step ?? 1) } : g;
-      const opts = [charge(row.left), charge(row.right)].sort((a, b) => score(power, b) - score(power, a));
-      const g = rand() < skill.gateAccuracy ? opts[0] : opts[1];
-      if (g.kind === 'rate') rate *= 1 + g.value / 100;
-      power = applyGate(power, g);
-    } else {
-      // Rompe los bloques que le da tiempo, empezando por los más débiles.
-      let dmg = shots * power;
-      for (const hp of row.hp.filter((h) => h > 0).sort((a, b) => a - b)) {
-        if (dmg < hp) break;
-        dmg -= hp;
-        blocks++;
-      }
-    }
+/** Vuelo simulado de un jugador sencillo: mantiene el motor y no gira (ignora anillos y objetivos). */
+export function simulateFlight(level: number, up: Upgrades) {
+  const f = new Flight(specFor(up.engine, up.fuel, level, up.glide), generateCourse(level));
+  let t = 0;
+  while (!f.over && t < 600) {
+    f.step({ thrust: true, steer: 0 }, 1 / 60);
+    t += 1 / 60;
   }
-  const coreDmg = (CORE_TIME / BASE_FIRE_INTERVAL) * rate * tierFor(power).bolts * skill.aim * power;
-  const coreFraction = Math.min(1, coreDmg / st.coreHp);
-  return { cleared: coreFraction >= 1, blocks, coreFraction };
+  return { distance: f.distance, finished: f.finished, time: t, targets: f.targetValue };
 }
 
-/** Juega desde cero hasta `maxStage` comprando siempre la mejora más barata. */
-export function simulateProgress(maxStage: number, skill: SimSkill, rand: () => number, maxRuns = 5000) {
-  const up: Upgrades = { power: 0, rate: 0, earn: 0 };
-  let credits = 0;
-  let stage = 1;
-  const runsPerStage: number[] = [];
-  let runsHere = 0;
-  let total = 0;
-  while (stage <= maxStage && total < maxRuns) {
-    const r = simulateRun(stage, up, skill, rand);
-    total++;
-    runsHere++;
-    credits += runCredits({ stage, progress: 1, blocksDestroyed: r.blocks, coreFraction: r.coreFraction, cleared: r.cleared }, up.earn);
+/** Juega un mundo desde cero comprando siempre la mejora más barata. */
+export function simulateLevel(level: number, maxFlights = 400) {
+  const up: Upgrades = { engine: 0, fuel: 0, glide: 0, income: 0 };
+  let cash = 0;
+  let flights = 0;
+  let seconds = 0;
+  for (; flights < maxFlights; ) {
+    const r = simulateFlight(level, up);
+    flights++;
+    seconds += r.time;
+    if (r.finished) return { flights, seconds, upgrades: up, finished: true };
+    cash += flightCash({ level, distance: r.distance, targets: r.targets, finished: false }, up.income);
     for (;;) {
-      const id = [...UPGRADE_IDS].sort((a, b) => upgradeCost(a, up[a]) - upgradeCost(b, up[b]))[0];
-      const cost = upgradeCost(id, up[id]);
-      if (credits < cost) break;
-      credits -= cost;
+      const id = [...UPGRADE_IDS].filter((u) => up[u] < MAX_LEVEL).sort((a, b) => upgradeCost(a, up[a], level) - upgradeCost(b, up[b], level))[0];
+      if (!id) break;
+      const cost = upgradeCost(id, up[id], level);
+      if (cash < cost) break;
+      cash -= cost;
       up[id]++;
     }
-    if (r.cleared) {
-      runsPerStage.push(runsHere);
-      runsHere = 0;
-      stage++;
-    }
   }
-  return { runsPerStage, totalRuns: total, upgrades: up, reached: stage, earn: earnMult(up.earn) };
+  return { flights, seconds, upgrades: up, finished: false };
 }

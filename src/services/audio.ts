@@ -30,6 +30,30 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, slid
   o.stop(t0 + dur + 0.02);
 }
 
+let engineGain: GainNode | null = null;
+let engineOsc: OscillatorNode | null = null;
+/** Rugido continuo del motor: `power` 0..1. */
+export function engineSound(power: number, speed = 0) {
+  const c = ac();
+  if (!c) {
+    if (engineGain) engineGain.gain.value = 0;
+    return;
+  }
+  if (!engineGain) {
+    engineOsc = c.createOscillator();
+    engineOsc.type = 'sawtooth';
+    const filter = c.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 420;
+    engineGain = c.createGain();
+    engineGain.gain.value = 0;
+    engineOsc.connect(filter).connect(engineGain).connect(c.destination);
+    engineOsc.start();
+  }
+  engineGain.gain.setTargetAtTime(power * 0.07, c.currentTime, 0.05);
+  engineOsc!.frequency.setTargetAtTime(55 + speed * 0.5, c.currentTime, 0.1);
+}
+
 export const sfx = {
   shoot: () => tone(880, 0.06, 'square', 0.015, 440),
   hit: () => tone(220, 0.05, 'triangle', 0.04, 160),

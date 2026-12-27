@@ -1,20 +1,44 @@
 import type { Upgrades } from './economy';
 
 export interface SaveData {
-  credits: number;
-  stage: number;
+  cash: number;
+  /** Mundo actual (1..n). Al superarlo, el cohete empieza de cero en el siguiente. */
+  level: number;
   upgrades: Upgrades;
+  best: number;
   muted: boolean;
   noAds: boolean;
   runs: number;
-  /** Partidas restantes con créditos ×2 (bonus por anuncio). */
+  /** Vuelos restantes con dinero ×2 (bonus por anuncio). */
   boostRuns: number;
+  /** Momento (ms) en que vuelve a estar disponible la cápsula de suministros. */
+  crateAt: number;
+  /** Dinero gratis por anuncio: usos que quedan hoy. */
+  freeCashDay: string;
+  freeCashLeft: number;
 }
 
-const KEY = 'pulsar-rush-save-v1';
+const KEY = 'pulsar-rush-save-v2';
+export const FREE_CASH_PER_DAY = 3;
+
+export function freshUpgrades(): Upgrades {
+  return { engine: 0, fuel: 0, glide: 0, income: 0 };
+}
 
 export function defaultSave(): SaveData {
-  return { credits: 0, stage: 1, upgrades: { power: 0, rate: 0, earn: 0 }, muted: false, noAds: false, runs: 0, boostRuns: 0 };
+  return {
+    cash: 0,
+    level: 1,
+    upgrades: freshUpgrades(),
+    best: 0,
+    muted: false,
+    noAds: false,
+    runs: 0,
+    boostRuns: 0,
+    crateAt: 0,
+    freeCashDay: '',
+    freeCashLeft: FREE_CASH_PER_DAY,
+  };
 }
 
 export function parseSave(raw: string | null): SaveData {

@@ -3,25 +3,21 @@
 Leyenda: ✅ hecho · 🔜 siguiente · ⏳ pendiente · 👤 requiere al dueño
 
 ## Fase 1 — Prototipo jugable ✅
-- ✅ Proyecto Vite + TypeScript + Phaser, tests y CI
-- ✅ Bucle completo: menú con mejoras → partida → núcleo → resultados
-- ✅ 6 evoluciones, puertas cargables, bloques, guardado local, es/en, sonido sintetizado
-- ✅ Proyectos nativos Android e iOS generados con Capacitor, bloqueados en vertical
-- ✅ Verificado con un bot en navegador: etapas 1 y 4 completadas sin errores
-- ✅ Repositorio en GitHub con CI en verde: tests, build web y APK de depuración de Android
+- ✅ Primer prototipo 2D (descartado, ver decisión 22) y base del proyecto: Vite + TypeScript, tests, CI
+- ✅ Proyectos nativos Android e iOS con Capacitor, bloqueados en vertical
+- ✅ Repositorio en GitHub con CI (tests, build web, APK de depuración) y web de pruebas en Pages
 
-## Fase 2 — Pulido y equilibrio 🔜
-- ✅ Simulador de equilibrio (`src/core/sim.ts`) y test de regresión: el jugador medio necesita
-  1–5 partidas por etapa en las 40 primeras; nadie se queda atascado
-- ✅ Las puertas ya no destruyen la nave y toda partida da créditos (evita bloqueos de progreso)
-- ✅ Sin tutorial: el primer arranque abre directamente la partida. Botón de pausa y pausa automática al salir de la app
-- ✅ Bonus por anuncio (×3 al terminar, ×2 durante 3 partidas) y botón "sin anuncios", ambos con simulador
-- ✅ Música generativa propia, vibración háptica, filas de bloques móviles desde la etapa 3
-- ✅ Pantallas alargadas (hasta 20:9) sin bandas y margen seguro para notch / isla dinámica
-- ✅ Web de pruebas publicada y verificada: https://franciscojgonzalezfernandez-lgtm.github.io/pulsar-rush/
-- ⏳ Suavizar picos de dificultad a partir de la etapa 50
-- ⏳ Rendimiento en gama baja (objetivo 60 fps) y prueba en teléfonos reales 👤
-- ⏳ Más variedad: nuevos tipos de obstáculo y núcleos con patrones
+## Fase 2 — Juego 3D 🔜
+- ✅ Reescritura en three.js: lanzar, propulsar manteniendo pulsado, girar deslizando, planear
+- ✅ Mundos realistas por temática (tierra, mar, órbita; 6 paletas) con misil propio y meta a 5.000 m (+500 por mundo)
+- ✅ 17 tipos de objetivo destruible con explosión y premio; obstáculos y bidones de combustible
+- ✅ Mejoras motor / combustible / planeo / beneficio; 6 evoluciones del misil; reinicio por mundo
+- ✅ Recompensa de vuelo con ×3 por anuncio, ×2 durante 3 vuelos, tienda, cápsula cada 2 h, sin anuncios, intersticial cada 3 vuelos (todo simulado)
+- ✅ Equilibrio medido con simulador: cada mundo se supera en 17–27 vuelos
+- ✅ Verificado con un bot en navegador (tierra, mar y órbita) sin errores
+- ⏳ Prueba del dueño en teléfono real y ajustes de control y dificultad 👤
+- ⏳ Rendimiento en gama baja (objetivo 60 fps)
+- ⏳ Más temáticas (ártico naval, ciudad, luna) y objetivos móviles
 
 ## Fase 3 — Identidad y material de tienda 🔜
 - 👤 Confirmar nombre y `appId` (comprobar que no existe en las tiendas ni como marca)

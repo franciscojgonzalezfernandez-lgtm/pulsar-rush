@@ -6,11 +6,15 @@ import { load, persist } from '../core/save';
  */
 export interface PurchasesProvider {
   buyNoAds(): Promise<boolean>;
+  buyCashPack(packId: string): Promise<boolean>;
   restore(): Promise<boolean>;
 }
 
 class MockPurchases implements PurchasesProvider {
   async buyNoAds() {
+    return true;
+  }
+  async buyCashPack() {
     return true;
   }
   async restore() {
@@ -28,4 +32,5 @@ export const purchases = {
     persist();
     return true;
   },
+  buyCashPack: (packId: string) => provider.buyCashPack(packId),
 };

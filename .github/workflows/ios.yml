@@ -1,7 +1,6 @@
 name: iOS
+# Se lanza a mano (Actions → iOS → Run workflow): los runners de macOS tienen cola y no deben bloquear cada subida.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:

@@ -48,7 +48,7 @@ pruebas. Anuncios y compras funcionan con simuladores detrás de una interfaz
 - **AdMob integrado** (`src/services/monetization.ts`): recompensados e intersticiales, mensaje de consentimiento de Google y permiso de seguimiento en iOS. Usa los **identificadores de prueba** de Google: en la app se ven anuncios de muestra y no generan ingresos.
 - **RevenueCat integrado** pero inactivo: sin claves, las compras siguen simuladas (`simulatePurchases: true`).
 - **Restaurar compras** en la tienda del juego (obligatorio en iOS).
-- **CI**: además del APK de pruebas genera el paquete de publicación de Android (AAB), sin firmar hasta que existan los secretos; un flujo aparte compila el proyecto de iOS para el simulador.
+- **CI**: además del APK de pruebas genera el paquete de publicación de Android (AAB), sin firmar hasta que existan los secretos; un flujo aparte, de lanzamiento manual, compila el proyecto de iOS para el simulador.
 - Icono, pantalla de carga y orientación vertical ya estaban hechos.
 - En la web de pruebas todo sigue simulado: los anuncios reales solo existen dentro de la app.
 
@@ -68,6 +68,7 @@ pruebas. Anuncios y compras funcionan con simuladores detrás de una interfaz
 - Los anuncios y el consentimiento no se han visto funcionar en un dispositivo: el código compila y sigue la API del plugin, pero falta instalar el APK en un teléfono.
 - Los identificadores de prueba de AdMob están escritos de memoria; hay que contrastarlos con la documentación de Google al crear la cuenta.
 - RevenueCat no se ha ejecutado nunca (no hay claves).
+- **La compilación de iOS no está comprobada**: el primer intento en la CI se canceló porque GitHub no asignó una máquina macOS (falta de capacidad), no por un error del proyecto. El flujo `iOS` se lanza a mano.
 
 ## Riesgos a tener en cuenta
 - **Clasificación por edades:** el juego trata de misiles y objetivos militares; el cuestionario de

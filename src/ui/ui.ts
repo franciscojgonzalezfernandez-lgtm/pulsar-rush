@@ -98,7 +98,7 @@ export class UI {
       <div class="title">PULSAR RUSH</div>
       <div class="tier" data-k="tier"></div>
       <div class="status" data-k="status"></div>
-      <div class="launch"><div class="big">${t.hold}</div><div class="sub">${t.holdSub}</div></div>
+      <div class="launch"><div class="big">${t.hold}</div><div class="sub" data-k="sub">${t.holdSub}</div></div>
       <div class="upgrades" data-k="upgrades"></div>
     </div>`);
     this.hud = h(`<div id="hud" class="hidden">
@@ -228,6 +228,7 @@ export class UI {
     this.syncCash();
     this.els.world.textContent = s.level === BONUS_LEVEL ? worldFor(s.level).name[lang] : `${s.level} · ${worldFor(s.level).name[lang]}`;
     this.els.gems.textContent = String(s.gems);
+    this.els.sub.textContent = worldFor(s.level).kind === 'sea' ? t.holdVertical : t.holdSub;
     this.els.mute.innerHTML = s.muted ? SVG.mute : SVG.sound;
     const fin = finishDistance(s.level);
     this.els.finish.textContent = `${fin} m`;

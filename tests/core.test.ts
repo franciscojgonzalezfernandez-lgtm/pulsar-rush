@@ -189,4 +189,17 @@ describe('economy and progression', () => {
     expect(rollAdMult(0.999)).toBe(10);
     for (const o of AD_ODDS) for (const pick of [0, 0.3, 0.6, 0.99]) expect(barMult(barPosFor(o.mult, pick))).toBe(o.mult);
   });
+
+  it('sea worlds launch straight up and only move forward when the player tips the missile', () => {
+    const spec = specFor(5, 5, 2);
+    expect(spec.vertical).toBe(true);
+    expect(specFor(5, 5, 1).vertical).toBe(false);
+    const fly = (pitch: number) => {
+      const s = initialState(spec);
+      for (let i = 0; i < 6000 && s.alive; i++) step(s, spec, { thrust: true, steer: 0, pitch }, 1 / 60);
+      return s.z;
+    };
+    expect(fly(0)).toBeLessThan(5);
+    expect(fly(-0.6)).toBeGreaterThan(300);
+  });
 });

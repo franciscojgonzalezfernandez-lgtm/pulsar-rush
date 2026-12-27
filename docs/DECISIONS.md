@@ -77,3 +77,8 @@ Detalle en `docs/REQUIREMENTS.md`. Decisiones tomadas al implementarla:
 - **Controles**: recorrido del dedo a la mitad (11 % del ancho para girar a tope, 7 % del alto para inclinar a tope), giro casi el doble de rápido y más rango de inclinación.
 - **Mejoras**: cada nivel aporta algo más (empuje +1,3, combustión +0,38 s) para mantener 15–33 vuelos por mundo con la física nueva.
 - **Multiplicador del anuncio**: sorteo puro (×2 45 %, ×3 30 %, ×6 18 %, ×10 7 %). La barra se ve antes; tras el anuncio el cursor frena hasta el tramo sorteado. Sustituye al cursor de habilidad de la decisión 27.
+
+## 29. Lanzamiento vertical en los mundos marinos (R38)
+- El dueño lo pidió para "el segundo mapa". Se aplica a todos los mundos de tipo mar (2, 5, 8…), para que cada temática tenga su forma de volar; si solo debe ser el mundo 2, es cambiar una condición en `specFor`.
+- El misil sale recto hacia arriba desde una mesa de lanzamiento. Con el motor encendido y el dedo quieto sigue subiendo en vertical y no avanza; deslizar el dedo hacia arriba tumba el morro hacia delante (mismo sentido que en el resto de mundos). El morro responde algo más lento que en rampa para que la maniobra tenga peso.
+- Es más difícil a propósito: el piloto simulado necesita unos 50 vuelos para completar el mundo 2 (unos 30 en los de rampa).

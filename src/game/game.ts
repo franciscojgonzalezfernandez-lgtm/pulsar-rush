@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { generateCourse, type Course } from '../core/course';
 import { BONUS_LEVEL, BOOST_MULT, flightCash, targetCash } from '../core/economy';
 import { Flight, type FlightEvent } from '../core/flight';
-import { LAUNCH_ANGLE, LAUNCH_HEIGHT, specFor, speedOf } from '../core/physics';
+import { LAUNCH_HEIGHT, launchAngle, specFor, speedOf } from '../core/physics';
 import { t } from '../core/i18n';
 import { load, persist } from '../core/save';
 import { SKINS, tierFor, worldFor } from '../core/worlds';
@@ -147,7 +147,7 @@ export class Game {
   }
 
   private poseOnPad() {
-    this.rocket.setPose(0, LAUNCH_HEIGHT, 0, 0, LAUNCH_ANGLE, 0);
+    this.rocket.setPose(0, LAUNCH_HEIGHT, 0, 0, launchAngle(specFor(0, 0, load().level)), 0);
     this.rocket.setThrust(0, 0);
   }
 

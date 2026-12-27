@@ -49,3 +49,7 @@ escombros, monedas que suben de tono en racha, tic-tac de ruleta y fanfarrias de
 ## Gemas
 Moneda de pago (dinero real). Desbloquea aspectos del misil (Oro, Furtivo, Ártico, Carmesí) y el
 último mundo, Isla Volcánica. No se ganan jugando.
+
+## Lanzamiento por temática
+- Tierra y espacio: rampa inclinada.
+- Mar: lanzamiento vertical; el jugador tumba el misil para ganar distancia.

@@ -1,18 +1,21 @@
 import { generateCourse } from './course';
 import { flightCash, UPGRADE_IDS, upgradeCost, MAX_LEVEL, type Upgrades } from './economy';
 import { Flight } from './flight';
-import { specFor } from './physics';
+import { specFor, VERTICAL_ANGLE, VERTICAL_RANGE } from './physics';
 
 /**
  * Vuelo simulado de un jugador sencillo: mantiene el motor, no gira y solo cuida la altura.
  * `destroyed` acumula los objetivos destruidos, que no reaparecen.
  */
 export function simulateFlight(level: number, up: Upgrades, destroyed: number[] = []) {
-  const f = new Flight(specFor(up.engine, up.fuel, level), generateCourse(level), destroyed);
+  const spec = specFor(up.engine, up.fuel, level);
+  const f = new Flight(spec, generateCourse(level), destroyed);
   let t = 0;
   while (!f.over && t < 600) {
     const pitch = Math.max(-1, Math.min(0.55, (380 - f.state.y - f.state.vy * 1.5) / 60));
-    f.step({ thrust: true, steer: 0, pitch }, 1 / 60);
+    // En vertical: sube recto un momento y luego tumba hasta el mismo ángulo que pediría en rampa.
+    const tilt = spec.vertical ? (f.state.y < 50 ? 0 : (0.2 + 0.62 * pitch - VERTICAL_ANGLE) / VERTICAL_RANGE) : pitch;
+    f.step({ thrust: true, steer: 0, pitch: tilt }, 1 / 60);
     t += 1 / 60;
   }
   destroyed.push(...f.destroyedNow);

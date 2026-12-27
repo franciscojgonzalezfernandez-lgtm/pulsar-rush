@@ -352,10 +352,18 @@ export class Environment {
     add(new THREE.CylinderGeometry(22, 22, 0.3, 24), dark, 0, 16.6, -8);
     add(new THREE.TorusGeometry(15, 0.5, 4, 32), stripe, 0, 16.8, -8, Math.PI / 2);
     for (const [x, z] of [[-18, -24], [18, -24], [-18, 8], [18, 8]]) add(new THREE.CylinderGeometry(2.4, 3.6, 22, 6), dark, x, 3, z);
-    add(new THREE.BoxGeometry(5, 1.4, 30), dark, 0, 20.5, -6, -0.5);
-    add(new THREE.BoxGeometry(0.5, 0.6, 30), stripe, -2.6, 21.3, -6, -0.5);
-    add(new THREE.BoxGeometry(0.5, 0.6, 30), stripe, 2.6, 21.3, -6, -0.5);
-    add(new THREE.BoxGeometry(7, 9, 7), metal, 0, 20, -18);
+    if (w.kind === 'sea') {
+      // Lanzamiento vertical: mesa de lanzamiento y torre de servicio, sin rampa.
+      add(new THREE.CylinderGeometry(5.5, 6.5, 3, 12), dark, 0, 18, 0);
+      add(new THREE.TorusGeometry(5.2, 0.4, 4, 24), stripe, 0, 19.6, 0, Math.PI / 2);
+      add(new THREE.BoxGeometry(1.6, 13, 1.6), dark, 0, 23.5, -7);
+      for (const y of [22, 28]) add(new THREE.BoxGeometry(0.8, 0.5, 5), stripe, 0, y, -4.5);
+    } else {
+      add(new THREE.BoxGeometry(5, 1.4, 30), dark, 0, 20.5, -6, -0.5);
+      add(new THREE.BoxGeometry(0.5, 0.6, 30), stripe, -2.6, 21.3, -6, -0.5);
+      add(new THREE.BoxGeometry(0.5, 0.6, 30), stripe, 2.6, 21.3, -6, -0.5);
+      add(new THREE.BoxGeometry(7, 9, 7), metal, 0, 20, -18);
+    }
     add(new THREE.BoxGeometry(3, 28, 3), metal, -14, 30, -22);
     add(new THREE.BoxGeometry(8, 5, 8), metal, 14, 19, -20);
     add(new THREE.BoxGeometry(8.2, 1.6, 8.2), new THREE.MeshStandardMaterial({ color: 0x14181d, roughness: 0.2, metalness: 0.8 }), 14, 20, -20);

@@ -1,6 +1,7 @@
 const es = {
   world: 'MUNDO',
   hold: 'MANTÉN PULSADO PARA DESPEGAR',
+  holdVertical: 'Sale en vertical · Desliza hacia arriba para tumbarlo hacia delante · Lados = girar',
   holdSub: 'Mantén = motor · Lados = girar · Abajo = subir · Arriba = bajar',
   engine: 'COHETE',
   fuel: 'COMBUSTIBLE',
@@ -70,6 +71,7 @@ type Dict = typeof es;
 const en: Dict = {
   world: 'WORLD',
   hold: 'HOLD TO LAUNCH',
+  holdVertical: 'Launches straight up · Slide up to tip it forward · Sideways = steer',
   holdSub: 'Hold = engine · Sideways = steer · Down = climb · Up = dive',
   engine: 'ROCKET',
   fuel: 'FUEL',

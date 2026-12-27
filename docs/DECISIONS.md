@@ -1,0 +1,21 @@
+# Registro de decisiones
+
+| # | Fecha | Decisión | Motivo | Quién |
+|---|-------|----------|--------|-------|
+| 1 | 2026-12-27 | Juego original del género, no una recreación de un título existente | Evita infringir derechos y rechazos de las tiendas por copia | Claude |
+| 2 | 2026-12-27 | Web (TypeScript + Phaser) + Capacitor | Lo más automatizable: se compila, prueba y captura sin editor ni ordenador del dueño | Dueño |
+| 3 | 2026-12-27 | Estética neón sci-fi | Elegida por el dueño; vistosa con arte 100 % generado por código | Dueño |
+| 4 | 2026-12-27 | Monetización: anuncios recompensados + intersticiales + compra "sin anuncios" | Modelo habitual del género | Dueño |
+| 5 | 2026-12-27 | Phaser 3.90 en vez de Phaser 4 | API estable y muy documentada; menos riesgo | Claude |
+| 6 | 2026-12-27 | Sin imágenes ni audio externos | Cero licencias de terceros, app ligera, estilo coherente | Claude |
+| 7 | 2026-12-27 | Solo vertical, resolución lógica 720×1280 con escalado FIT | Juego a una mano; un único layout | Claude |
+| 8 | 2026-12-27 | Reglas de juego en `src/core` sin dependencia del motor | Permite tests unitarios y reequilibrar sin tocar gráficos | Claude |
+| 9 | 2026-12-27 | Anuncios tras una interfaz con simulador | El juego se desarrolla y prueba sin cuentas; AdMob se conecta al final | Claude |
+| 10 | 2026-12-27 | Nombre provisional "Pulsar Rush", `appId` `com.pulsarrush.game` | Hace falta uno para avanzar; **pendiente de que el dueño compruebe disponibilidad y marca** | Claude |
+| 11 | 2026-12-27 | Capacitor 9 (requiere Node 24) | Versión actual, alineada con los requisitos de SDK de las tiendas | Claude |
+| 12 | 2026-12-27 | Intersticial cada 3 partidas, nunca antes de la 3.ª | Equilibrio entre ingresos y retención; ajustable en `ads.ts` | Claude |
+
+## Decisiones abiertas (del dueño)
+- Nombre definitivo y `appId` (antes de la primera subida a tienda).
+- Titular de las cuentas de desarrollador: persona física o empresa (afecta a impuestos y a cómo aparece el vendedor).
+- Precio de "sin anuncios" (propuesta: 2,99 €).

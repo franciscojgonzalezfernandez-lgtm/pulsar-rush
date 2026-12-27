@@ -11,11 +11,16 @@ Leyenda: ✅ hecho · 🔜 siguiente · ⏳ pendiente · 👤 requiere al dueño
 - ✅ Repositorio en GitHub con CI en verde: tests, build web y APK de depuración de Android
 
 ## Fase 2 — Pulido y equilibrio 🔜
-- ⏳ Curva de dificultad: simular 50 etapas con un bot y ajustar costes/recompensas
-- ⏳ Tutorial de primera partida y pausa al salir de la app
-- ⏳ Música, vibración háptica, más variedad (obstáculos móviles, puertas que se desplazan)
-- ⏳ Zonas seguras (notch / isla dinámica) y prueba en pantallas 18:9–21:9 y tablet
-- ⏳ Rendimiento en gama baja (objetivo 60 fps)
+- ✅ Simulador de equilibrio (`src/core/sim.ts`) y test de regresión: el jugador medio necesita
+  1–5 partidas por etapa en las 40 primeras; nadie se queda atascado
+- ✅ Las puertas ya no destruyen la nave y toda partida da créditos (evita bloqueos de progreso)
+- ✅ Tutorial de primera partida, botón de pausa y pausa automática al salir de la app
+- ✅ Música generativa propia, vibración háptica, filas de bloques móviles desde la etapa 3
+- ✅ Pantallas alargadas (hasta 20:9) sin bandas y margen seguro para notch / isla dinámica
+- ✅ Web de pruebas instalable en la pantalla de inicio (`.github/workflows/pages.yml`)
+- ⏳ Suavizar picos de dificultad a partir de la etapa 50
+- ⏳ Rendimiento en gama baja (objetivo 60 fps) y prueba en teléfonos reales 👤
+- ⏳ Más variedad: nuevos tipos de obstáculo y núcleos con patrones
 
 ## Fase 3 — Identidad y material de tienda
 - 👤 Confirmar nombre y `appId` (comprobar que no existe en las tiendas ni como marca)
@@ -41,6 +46,7 @@ Leyenda: ✅ hecho · 🔜 siguiente · ⏳ pendiente · 👤 requiere al dueño
 - ⏳ Prueba cerrada → revisión → lanzamiento
 
 ## Qué necesito del dueño (resumen, por orden)
+0. Activar GitHub Pages: Settings → Pages → Source: **GitHub Actions** (un clic; publica la web de pruebas).
 1. Crear la cuenta de Google Play Console ya, por la espera de 14 días.
 2. Confirmar el nombre.
 3. Cuenta de Apple Developer y de AdMob cuando lleguemos a las fases 4–5.

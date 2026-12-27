@@ -8,7 +8,8 @@ import { defaultSave, parseSave } from '../src/core/save';
 describe('gates', () => {
   it('applies operations and never goes negative', () => {
     expect(applyGate(10, { kind: 'add', value: 5 })).toBe(15);
-    expect(applyGate(3, { kind: 'add', value: -8 })).toBe(0);
+    expect(applyGate(3, { kind: 'add', value: -8 })).toBe(1);
+    expect(applyGate(1, { kind: 'div', value: 2 })).toBe(1);
     expect(applyGate(7, { kind: 'mul', value: 3 })).toBe(21);
     expect(applyGate(7, { kind: 'div', value: 2 })).toBe(3);
     expect(applyGate(7, { kind: 'rate', value: 15 })).toBe(7);
@@ -16,11 +17,13 @@ describe('gates', () => {
   it('charging turns a bad add gate into a good one', () => {
     const g = { kind: 'add' as const, value: -2 };
     expect(isGood(g)).toBe(false);
-    chargeGate(g, 1);
-    chargeGate(g, 1);
+    chargeGate(g);
+    chargeGate(g);
     expect(isGood(g)).toBe(true);
     expect(gateLabel(g)).toBe('+0');
-    expect(chargeGate({ kind: 'mul', value: 2 }, 1)).toBe(false);
+    expect(chargeGate({ kind: 'mul', value: 2 })).toBe(false);
+    for (let i = 0; i < 100; i++) chargeGate(g);
+    expect(g.value).toBe(8);
   });
 });
 
@@ -59,7 +62,7 @@ describe('economy', () => {
     }
   });
   it('rewards clearing more than failing', () => {
-    const base = { stage: 3, blocksDestroyed: 4, coreFraction: 0.5, cleared: false };
+    const base = { stage: 3, progress: 1, blocksDestroyed: 4, coreFraction: 0.5, cleared: false };
     expect(runCredits({ ...base, coreFraction: 1, cleared: true }, 0)).toBeGreaterThan(runCredits(base, 0));
     expect(runCredits(base, 5)).toBeGreaterThan(runCredits(base, 0));
   });

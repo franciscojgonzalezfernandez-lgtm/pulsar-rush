@@ -14,6 +14,11 @@
 | 10 | 2026-12-27 | Nombre provisional "Pulsar Rush", `appId` `com.pulsarrush.game` | Hace falta uno para avanzar; **pendiente de que el dueño compruebe disponibilidad y marca** | Claude |
 | 11 | 2026-12-27 | Capacitor 9 (requiere Node 24) | Versión actual, alineada con los requisitos de SDK de las tiendas | Claude |
 | 12 | 2026-12-27 | Intersticial cada 3 partidas, nunca antes de la 3.ª | Equilibrio entre ingresos y retención; ajustable en `ads.ts` | Claude |
+| 13 | 2026-12-27 | Las puertas nunca bajan la potencia de 1 y toda partida da créditos por distancia | El simulador mostró que, si no, un jugador rezagado quedaba bloqueado para siempre | Claude |
+| 14 | 2026-12-27 | Mejora de potencia exponencial (×1,13 por nivel) y puertas pequeñas respecto a la potencia propia | Antes las puertas igualaban a todos y las mejoras no importaban | Claude |
+| 15 | 2026-12-27 | Carga de puertas limitada a 10 impactos | Sin tope, la cadencia alta disparaba la potencia sin control | Claude |
+| 16 | 2026-12-27 | Web de pruebas en GitHub Pages | Permite probar en iPhone y Android sin cuentas de desarrollador | Claude |
+| 17 | 2026-12-27 | Alto lógico variable (1280–1600) | Aprovecha pantallas 19,5:9 sin bandas negras | Claude |
 
 ## Decisiones abiertas (del dueño)
 - Nombre definitivo y `appId` (antes de la primera subida a tienda).

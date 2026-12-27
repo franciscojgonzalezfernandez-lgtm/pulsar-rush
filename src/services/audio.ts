@@ -49,3 +49,51 @@ export const sfx = {
   win: () => [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.1, undefined, i * 0.09)),
   lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.25, 'sawtooth', 0.06, undefined, i * 0.12)),
 };
+
+/**
+ * Música generativa propia: un bajo y un arpegio secuenciados con WebAudio.
+ * No usa archivos ni melodías ajenas.
+ */
+const BASS = [110, 110, 87.31, 87.31, 130.81, 130.81, 98, 98];
+const ARP = [0, 7, 12, 15, 12, 7, 19, 12];
+let timer: number | undefined;
+let step = 0;
+let nextTime = 0;
+
+function note(c: AudioContext, freq: number, t0: number, dur: number, type: OscillatorType, vol: number) {
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(c.destination);
+  o.start(t0);
+  o.stop(t0 + dur + 0.02);
+}
+
+export const music = {
+  start() {
+    if (timer !== undefined) return;
+    const stepDur = 0.16;
+    timer = window.setInterval(() => {
+      const c = ac();
+      if (!c || document.hidden) return;
+      if (nextTime < c.currentTime) nextTime = c.currentTime + 0.05;
+      while (nextTime < c.currentTime + 0.3) {
+        const bar = Math.floor(step / 8) % BASS.length;
+        const root = BASS[bar];
+        if (step % 4 === 0) note(c, root, nextTime, 0.5, 'sawtooth', 0.035);
+        note(c, root * 2 * Math.pow(2, ARP[step % 8] / 12), nextTime, 0.14, 'square', 0.012);
+        if (step % 8 === 4) note(c, root * 4, nextTime, 0.3, 'triangle', 0.02);
+        nextTime += stepDur;
+        step++;
+      }
+    }, 80);
+  },
+  stop() {
+    if (timer !== undefined) window.clearInterval(timer);
+    timer = undefined;
+  },
+};

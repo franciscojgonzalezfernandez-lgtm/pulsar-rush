@@ -81,12 +81,14 @@ export function makeButton(
 
 /** Fondo neón compartido: degradado, estrellas con paralaje y rejilla en movimiento. */
 export function addBackground(scene: Phaser.Scene) {
-  scene.add.image(W / 2, H / 2, 'bg');
+  const base = scene.add.image(W / 2, H / 2, 'bg');
   const far = scene.add.tileSprite(W / 2, H / 2, W, H, 'stars').setAlpha(0.55);
   const near = scene.add.tileSprite(W / 2, H / 2, W, H, 'stars').setAlpha(0.9).setTileScale(1.7);
   const grid = scene.add.tileSprite(W / 2, H / 2, W, H, 'grid').setAlpha(0.3).setBlendMode('ADD');
   const haze = scene.add.image(W / 2, H + 80, 'glow').setTint(COLORS.violet).setAlpha(0.35).setBlendMode('ADD');
   haze.setDisplaySize(W * 2.2, 900);
+  // El fondo no se mueve con la cámara (los menús se centran desplazándola).
+  [base, far, near, grid, haze].forEach((o) => o.setScrollFactor(0));
   return {
     update(dt: number, speed: number) {
       far.tilePositionY -= speed * dt * 0.08;

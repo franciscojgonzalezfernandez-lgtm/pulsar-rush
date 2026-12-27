@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLORS, W } from '../config';
+import { COLORS, OY, W } from '../config';
 import { fmt } from '../core/economy';
 import { t } from '../core/i18n';
 import { load, persist } from '../core/save';
@@ -23,6 +23,7 @@ export class ResultScene extends Phaser.Scene {
 
   create(data: ResultData) {
     this.bg = addBackground(this);
+    this.cameras.main.setScroll(0, -OY);
     this.cameras.main.fadeIn(250);
     const win = data.outcome === 'cleared';
     const color = win ? COLORS.green : data.outcome === 'timeout' ? COLORS.yellow : COLORS.red;

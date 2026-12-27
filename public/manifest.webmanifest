@@ -1,0 +1,10 @@
+{
+  "name": "Pulsar Rush",
+  "short_name": "Pulsar Rush",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#05030f",
+  "theme_color": "#05030f",
+  "start_url": ".",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

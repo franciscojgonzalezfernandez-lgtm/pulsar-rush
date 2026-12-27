@@ -3,14 +3,14 @@ export const UPGRADE_IDS: UpgradeId[] = ['power', 'rate', 'earn'];
 export type Upgrades = Record<UpgradeId, number>;
 
 const BASE_COST: Record<UpgradeId, number> = { power: 40, rate: 60, earn: 50 };
-const GROWTH: Record<UpgradeId, number> = { power: 1.3, rate: 1.38, earn: 1.34 };
+const GROWTH: Record<UpgradeId, number> = { power: 1.22, rate: 1.26, earn: 1.24 };
 
 export function upgradeCost(id: UpgradeId, level: number): number {
   return Math.round(BASE_COST[id] * Math.pow(GROWTH[id], level));
 }
 
 export function startPower(level: number): number {
-  return 5 + 2 * level + Math.floor(Math.pow(level, 1.6));
+  return Math.round(5 * Math.pow(1.13, level)) + level;
 }
 
 /** Multiplicador de cadencia de disparo. */
@@ -24,7 +24,7 @@ export function earnMult(level: number): number {
 
 /** Potencia de referencia con la que se diseña cada etapa. */
 export function basePower(stage: number): number {
-  return Math.round(5 * Math.pow(1.18, stage - 1));
+  return Math.round(5 * Math.pow(1.2, stage - 1));
 }
 
 export function stageReward(stage: number): number {
@@ -33,6 +33,8 @@ export function stageReward(stage: number): number {
 
 export interface RunStats {
   stage: number;
+  /** 0..1 del recorrido completado: garantiza ingresos aunque la partida salga mal. */
+  progress: number;
   blocksDestroyed: number;
   coreFraction: number; // 0..1 de daño hecho al núcleo
   cleared: boolean;
@@ -40,7 +42,7 @@ export interface RunStats {
 
 export function runCredits(s: RunStats, earnLevel: number): number {
   const r = stageReward(s.stage);
-  const raw = s.blocksDestroyed * Math.ceil(r * 0.03) + r * s.coreFraction + (s.cleared ? r * 0.5 : 0);
+  const raw = r * 0.25 * s.progress + s.blocksDestroyed * Math.ceil(r * 0.03) + r * s.coreFraction + (s.cleared ? r * 0.5 : 0);
   return Math.round(raw * earnMult(earnLevel));
 }
 

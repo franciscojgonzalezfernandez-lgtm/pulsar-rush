@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
     "@fontsource/orbitron": "^6.0.0",
     "phaser": "^3.90.0"
   },

@@ -15,6 +15,13 @@ const es = {
   cont: 'CONTINUAR',
   hint: 'DESLIZA PARA MOVERTE',
   coreDamage: 'DAÑO AL NÚCLEO',
+  paused: 'PAUSA',
+  resume: 'SEGUIR',
+  quit: 'SALIR',
+  tipGates: 'VERDE SUMA · ROJO RESTA',
+  tipBlocks: 'ROMPE O ESQUIVA LOS BLOQUES',
+  tipCharge: 'DISPARA A LAS PUERTAS\nPARA MEJORARLAS',
+  tipCore: '¡DESTRUYE EL NÚCLEO!',
 };
 type Dict = typeof es;
 const en: Dict = {
@@ -34,6 +41,13 @@ const en: Dict = {
   cont: 'CONTINUE',
   hint: 'SWIPE TO MOVE',
   coreDamage: 'CORE DAMAGE',
+  paused: 'PAUSED',
+  resume: 'RESUME',
+  quit: 'QUIT',
+  tipGates: 'GREEN ADDS · RED SUBTRACTS',
+  tipBlocks: 'BREAK OR DODGE THE BLOCKS',
+  tipCharge: 'SHOOT THE GATES\nTO IMPROVE THEM',
+  tipCore: 'DESTROY THE CORE!',
 };
 
 export const lang: 'es' | 'en' =

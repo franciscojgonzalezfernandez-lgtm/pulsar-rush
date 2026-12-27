@@ -5,9 +5,11 @@ import {
   COL_W,
   COLORS,
   CORE_TIME,
+  CRASH_KEEP,
   H,
   PLAYER_Y,
   ROW_GAP,
+  SAFE_TOP,
   SCROLL_SPEED,
   W,
 } from '../config';
@@ -17,8 +19,9 @@ import { applyGate, chargeGate, gateLabel, isGood, type Gate } from '../core/gat
 import { t, lang } from '../core/i18n';
 import { generateStage, type Stage } from '../core/level';
 import { load, persist } from '../core/save';
-import { sfx } from '../services/audio';
-import { addBackground, neonText } from '../ui/widgets';
+import { music, sfx } from '../services/audio';
+import { haptics } from '../services/haptics';
+import { addBackground, makeButton, neonText } from '../ui/widgets';
 import type { ResultData } from './Result';
 
 interface GateView {
@@ -36,7 +39,7 @@ interface BlockView {
 }
 type RowView =
   | { kind: 'gates'; y: number; c: Phaser.GameObjects.Container; gates: [GateView, GateView]; used: boolean }
-  | { kind: 'blocks'; y: number; c: Phaser.GameObjects.Container; blocks: BlockView[] };
+  | { kind: 'blocks'; y: number; c: Phaser.GameObjects.Container; blocks: BlockView[]; drift: number; phase: number };
 
 interface Bolt {
   img: Phaser.GameObjects.Image;
@@ -76,6 +79,10 @@ export class GameScene extends Phaser.Scene {
   private coreBar?: Phaser.GameObjects.Graphics;
   private coreTimerText?: Phaser.GameObjects.Text;
   private elapsed = 0;
+  private paused = false;
+  private pauseUi?: Phaser.GameObjects.Container;
+  private tutorial = false;
+  private tipsShown = new Set<string>();
 
   constructor() {
     super('Game');
@@ -92,6 +99,11 @@ export class GameScene extends Phaser.Scene {
     this.travelled = 0;
     this.blocksDestroyed = 0;
     this.elapsed = 0;
+    this.paused = false;
+    this.pauseUi = undefined;
+    this.tutorial = save.runs === 0;
+    this.tipsShown.clear();
+    music.start();
     this.core = undefined;
     this.coreTime = CORE_TIME;
     this.coreHp = this.stage.coreHp;
@@ -130,19 +142,27 @@ export class GameScene extends Phaser.Scene {
     this.applyTier(false);
     this.refreshPower();
 
-    // HUD
-    neonText(this, 110, 60, `${t.stage} ${this.stage.stage}`, 26, COLORS.violet, false);
-    this.tierText = neonText(this, W - 120, 60, this.tier.name[lang], 26, this.tier.color, false);
+    // HUD sobre una franja oscura para que las filas no lo tapen al pasar.
+    this.add.rectangle(W / 2, (104 + SAFE_TOP) / 2, W, 104 + SAFE_TOP, COLORS.bg, 0.82);
+    neonText(this, 110, 60 + SAFE_TOP, `${t.stage} ${this.stage.stage}`, 26, COLORS.violet, false);
+    this.tierText = neonText(this, W - 120, 60 + SAFE_TOP, this.tier.name[lang], 26, this.tier.color, false);
     this.progress = this.add.graphics();
     const hint = neonText(this, W / 2, H - 80, t.hint, 26, COLORS.cyan, false);
     this.tweens.add({ targets: hint, alpha: 0, delay: 2200, duration: 600 });
 
     // Entrada: arrastre relativo (el dedo no tapa la nave) y teclado en escritorio.
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!p.isDown || this.phase === 'over') return;
+      if (!p.isDown || this.phase === 'over' || this.paused) return;
       this.ship.x = Phaser.Math.Clamp(this.ship.x + (p.x - p.prevPosition.x) * 1.25, MARGIN, W - MARGIN);
     });
     this.keys = this.input.keyboard!.createCursorKeys();
+
+    // Pausa: botón propio y pausa automática al salir de la app.
+    const pauseBtn = neonText(this, 56, H - 56, 'II', 34, COLORS.cyan).setAlpha(0.7).setInteractive({ useHandCursor: true });
+    pauseBtn.on('pointerup', () => this.setPaused(true));
+    const onHidden = () => this.setPaused(true);
+    this.game.events.on('hidden', onHidden);
+    this.events.once('shutdown', () => this.game.events.off('hidden', onHidden));
   }
 
   // ---------- construcción ----------
@@ -174,7 +194,7 @@ export class GameScene extends Phaser.Scene {
         c.add(bc);
         blocks.push({ x, hp, c: bc, img, label, alive: true });
       });
-      this.rows.push({ kind: 'blocks', y, c, blocks });
+      this.rows.push({ kind: 'blocks', y, c, blocks, drift: row.drift ?? 0, phase: this.rows.length * 1.7 });
     }
   }
 
@@ -182,15 +202,16 @@ export class GameScene extends Phaser.Scene {
     const glow = this.add.image(0, 0, 'glow').setTint(COLORS.magenta).setBlendMode('ADD').setScale(3.4).setAlpha(0.6);
     this.coreRing = this.add.image(0, 0, 'ring').setTint(COLORS.cyan);
     const body = this.add.image(0, 0, 'core').setTint(COLORS.magenta);
-    this.core = this.add.container(W / 2, -220, [glow, this.coreRing, body]);
+    this.core = this.add.container(W / 2, -220 - 0, [glow, this.coreRing, body]);
     this.coreBar = this.add.graphics();
-    this.coreTimerText = neonText(this, W / 2, 150, '', 44, COLORS.yellow).setVisible(false);
-    neonText(this, W / 2, 92, t.core, 24, COLORS.magenta, false);
+    this.coreTimerText = neonText(this, W / 2, 150 + SAFE_TOP, '', 44, COLORS.yellow).setVisible(false);
+    neonText(this, W / 2, 92 + SAFE_TOP, t.core, 24, COLORS.magenta, false);
   }
 
   // ---------- bucle ----------
 
   update(_: number, deltaMs: number) {
+    if (this.paused) return;
     const dt = Math.min(deltaMs / 1000, 0.05);
     this.elapsed += dt;
     const scrolling = this.phase === 'run';
@@ -215,11 +236,15 @@ export class GameScene extends Phaser.Scene {
     for (const row of this.rows) {
       row.y += dy;
       row.c.y = row.y;
+      if (this.tutorial && row.y > 120 && row.y < 400) this.tutorialTip(row);
       if (row.kind === 'gates') {
         if (!row.used && row.y >= PLAYER_Y - 50) this.passGate(row);
-      } else if (Math.abs(row.y - PLAYER_Y) < 80) {
-        for (const b of row.blocks) {
-          if (b.alive && Math.abs(b.x - this.ship.x) < COL_W / 2 + 14) this.crash(b);
+      } else {
+        if (row.drift) row.c.x = Math.sin(this.elapsed * row.drift + row.phase) * (COL_W / 2);
+        if (Math.abs(row.y - PLAYER_Y) < 80) {
+          for (const b of row.blocks) {
+            if (b.alive && Math.abs(b.x + row.c.x - this.ship.x) < COL_W / 2 + 14) this.crash(b);
+          }
         }
       }
       if (this.phase !== 'run') return;
@@ -230,12 +255,13 @@ export class GameScene extends Phaser.Scene {
       this.buildCore();
       this.tweens.add({
         targets: this.core,
-        y: 330,
+        y: 330 + SAFE_TOP,
         duration: 1100,
         ease: 'Cubic.out',
         onComplete: () => {
           if (this.phase === 'approach') this.phase = 'core';
           this.coreTimerText?.setVisible(true);
+          if (this.tutorial) this.tip('core', t.tipCore);
         },
       });
     }
@@ -287,15 +313,15 @@ export class GameScene extends Phaser.Scene {
         if (row.kind === 'gates') {
           if (row.used) continue;
           const gv = row.gates[x < W / 2 ? 0 : 1];
-          if (chargeGate(gv.gate, Math.max(1, Math.round(this.power * 0.04)))) {
+          if (chargeGate(gv.gate)) {
             this.refreshGate(gv);
             this.killBolt(b);
             break;
           }
         } else {
-          const blk = row.blocks.find((o) => o.alive && Math.abs(o.x - x) < COL_W / 2 - 6);
+          const blk = row.blocks.find((o) => o.alive && Math.abs(o.x + row.c.x - x) < COL_W / 2 - 6);
           if (blk) {
-            this.hitBlock(blk, row.y);
+            this.hitBlock(blk, row);
             this.killBolt(b);
             break;
           }
@@ -335,20 +361,23 @@ export class GameScene extends Phaser.Scene {
     this.sparks.setParticleTint(color);
     this.sparks.explode(26, this.ship.x, PLAYER_Y - 40);
     this.floatText(gateLabel(gv.gate), this.ship.x, PLAYER_Y - 120, color);
-    if (good) sfx.gateGood();
-    else {
+    if (good) {
+      sfx.gateGood();
+      haptics.light();
+    } else {
       sfx.gateBad();
+      haptics.medium();
       this.cameras.main.shake(140, 0.008);
     }
     this.tweens.add({ targets: row.c, alpha: 0, duration: 220 });
-    if (this.power <= 0) this.finish('destroyed');
   }
 
-  private hitBlock(b: BlockView, rowY: number) {
+  private hitBlock(b: BlockView, row: RowView) {
     b.hp -= this.power;
     if (b.hp <= 0) {
-      this.destroyBlock(b, rowY);
+      this.destroyBlock(b, row);
       this.blocksDestroyed++;
+      haptics.light();
       sfx.breakBlock();
     } else {
       b.label.setText(fmt(b.hp));
@@ -358,21 +387,23 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private destroyBlock(b: BlockView, rowY: number) {
+  private destroyBlock(b: BlockView, row: RowView) {
+    const x = b.x + row.c.x;
     b.alive = false;
     b.c.setVisible(false);
     this.sparks.setParticleTint(COLORS.magenta);
-    this.sparks.explode(22, b.x, rowY);
-    this.wave(b.x, rowY, COLORS.magenta, 1.6);
+    this.sparks.explode(22, x, row.y);
+    this.wave(x, row.y, COLORS.magenta, 1.6);
   }
 
   private crash(b: BlockView) {
     const row = this.rows.find((r) => r.kind === 'blocks' && r.blocks.includes(b))!;
-    this.destroyBlock(b, row.y);
+    this.destroyBlock(b, row);
     sfx.crash();
+    haptics.heavy();
     this.cameras.main.shake(220, 0.016);
     this.cameras.main.flash(160, 255, 60, 90);
-    this.setPower(Math.floor(this.power * 0.6) - 1);
+    this.setPower(Math.floor(this.power * CRASH_KEEP) - 1);
     if (this.power <= 0) this.finish('destroyed');
   }
 
@@ -388,6 +419,7 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.shake(400, 0.02);
       this.cameras.main.flash(300, 255, 255, 255);
       this.core.setVisible(false);
+      haptics.heavy();
       this.finish('cleared');
     }
   }
@@ -417,6 +449,7 @@ export class GameScene extends Phaser.Scene {
     this.tierText?.setText(tier.name[lang]).setColor('#' + tier.color.toString(16).padStart(6, '0'));
     if (!celebrate) return;
     sfx.evolve();
+    haptics.medium();
     this.wave(this.ship.x, PLAYER_Y, tier.color, 6);
     this.sparks.setParticleTint(tier.color);
     this.sparks.explode(60, this.ship.x, PLAYER_Y);
@@ -439,24 +472,62 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: tx, y: y - 110, alpha: 0, duration: 700, ease: 'Cubic.out', onComplete: () => tx.destroy() });
   }
 
+  // ---------- tutorial y pausa ----------
+
+  private tutorialTip(row: RowView) {
+    const i = this.rows.indexOf(row);
+    if (row.kind === 'blocks') this.tip('blocks', t.tipBlocks);
+    else if (i === 0) this.tip('gates', t.tipGates);
+    else this.tip('charge', t.tipCharge);
+  }
+
+  private tip(id: string, text: string) {
+    if (this.tipsShown.has(id)) return;
+    this.tipsShown.add(id);
+    const tx = neonText(this, W / 2, H * 0.52, text, 34, COLORS.white).setAlpha(0);
+    this.tweens.add({ targets: tx, alpha: 1, duration: 200 });
+    this.tweens.add({ targets: tx, alpha: 0, delay: 1900, duration: 300, onComplete: () => tx.destroy() });
+  }
+
+  private setPaused(on: boolean) {
+    if (on === this.paused || this.phase === 'over') return;
+    this.paused = on;
+    if (on) {
+      this.tweens.pauseAll();
+      this.trail.pause();
+      this.sparks.pause();
+      const dim = this.add.rectangle(W / 2, H / 2, W, H, 0x05030f, 0.78).setInteractive();
+      const title = neonText(this, W / 2, H / 2 - 190, t.paused, 72, COLORS.cyan);
+      const resume = makeButton(this, W / 2, H / 2, 400, 104, t.resume, COLORS.green, () => this.setPaused(false), 40);
+      const quit = makeButton(this, W / 2, H / 2 + 150, 400, 104, t.quit, COLORS.red, () => this.scene.start('Menu'), 40);
+      this.pauseUi = this.add.container(0, 0, [dim, title, resume, quit]).setDepth(100);
+    } else {
+      this.pauseUi?.destroy();
+      this.pauseUi = undefined;
+      this.tweens.resumeAll();
+      this.trail.resume();
+      this.sparks.resume();
+    }
+  }
+
   private drawProgress() {
     const g = this.progress;
     const x = 220;
     const w = W - 440;
     g.clear();
     g.fillStyle(COLORS.violet, 0.25);
-    g.fillRoundedRect(x, 52, w, 14, 7);
+    g.fillRoundedRect(x, 52 + SAFE_TOP, w, 14, 7);
     g.fillStyle(COLORS.cyan, 1);
-    g.fillRoundedRect(x, 52, Math.max(14, w * Math.min(1, this.travelled / this.trackLength)), 14, 7);
+    g.fillRoundedRect(x, 52 + SAFE_TOP, Math.max(14, w * Math.min(1, this.travelled / this.trackLength)), 14, 7);
     if (this.coreBar && this.phase !== 'run') {
       const cw = W - 160;
       this.coreBar.clear();
       this.coreBar.fillStyle(COLORS.magenta, 0.25);
-      this.coreBar.fillRoundedRect(80, 110, cw, 16, 8);
+      this.coreBar.fillRoundedRect(80, 110 + SAFE_TOP, cw, 16, 8);
       const f = this.coreHp / this.stage.coreHp;
       if (f > 0) {
         this.coreBar.fillStyle(COLORS.magenta, 1);
-        this.coreBar.fillRoundedRect(80, 110, Math.max(16, cw * f), 16, 8);
+        this.coreBar.fillRoundedRect(80, 110 + SAFE_TOP, Math.max(16, cw * f), 16, 8);
       }
     }
   }
@@ -468,7 +539,7 @@ export class GameScene extends Phaser.Scene {
     const coreFraction = 1 - this.coreHp / this.stage.coreHp;
     const cleared = outcome === 'cleared';
     const credits = runCredits(
-      { stage: this.stage.stage, blocksDestroyed: this.blocksDestroyed, coreFraction, cleared },
+      { stage: this.stage.stage, progress: Math.min(1, this.travelled / this.trackLength), blocksDestroyed: this.blocksDestroyed, coreFraction, cleared },
       save.upgrades.earn,
     );
     save.runs++;

@@ -33,7 +33,11 @@ Ver `docs/PLAN.md` (fases, qué está hecho y qué depende del dueño).
 
 ## Convenciones
 - Idioma del código y commits: comentarios en español, identificadores en inglés.
-- Cualquier cambio de equilibrio se hace en `src/core/economy.ts` / `level.ts` con su test.
+- Cualquier cambio de equilibrio se hace en `src/core/economy.ts` / `level.ts` / `tuning.ts` y debe
+  pasar `tests/balance.test.ts` (simulador en `src/core/sim.ts`).
+- La CLI de Capacitor aquí se ejecuta con `npx -y node@24 node_modules/@capacitor/cli/bin/capacitor sync`
+  si el Node del entorno es 22.
+- Los cambios se suben directamente a `main` (sin pull request), por indicación del dueño.
 - Verificar cambios visuales jugando en navegador (Playwright + `window.__game`).
 - Nunca commitear keystores, certificados ni claves (ver `.gitignore`).
 - `appId` (`com.pulsarrush.game`) y nombre son **provisionales** hasta que el dueño confirme

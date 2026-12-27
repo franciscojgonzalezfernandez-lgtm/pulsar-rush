@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import { COLORS, H, W } from '../config';
+import { COLORS, OY, SAFE_TOP, W } from '../config';
 import { UPGRADE_IDS, fmt, upgradeCost, startPower, type UpgradeId } from '../core/economy';
 import { tierFor } from '../core/evolution';
 import { t } from '../core/i18n';
 import { load, persist } from '../core/save';
-import { sfx } from '../services/audio';
+import { music, sfx } from '../services/audio';
 import { addBackground, makeButton, neonText, type Button } from '../ui/widgets';
 
 const UP_COLOR: Record<UpgradeId, number> = { power: COLORS.cyan, rate: COLORS.yellow, earn: COLORS.green };
@@ -24,6 +24,7 @@ export class MenuScene extends Phaser.Scene {
     const s = load();
     this.cards = [];
     this.bg = addBackground(this);
+    this.cameras.main.setScroll(0, -OY);
     this.cameras.main.fadeIn(250);
 
     neonText(this, W / 2, 190, 'PULSAR', 104, COLORS.cyan);
@@ -52,11 +53,12 @@ export class MenuScene extends Phaser.Scene {
 
     const play = makeButton(this, W / 2, 1110, 420, 120, t.play, COLORS.magenta, () => {
       sfx.click();
+      music.start();
       this.scene.start('Game');
     }, 56);
     this.tweens.add({ targets: play, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
-    const mute = neonText(this, W - 60, 64, s.muted ? '♪̸' : '♪', 44, COLORS.cyan).setInteractive({ useHandCursor: true });
+    const mute = neonText(this, W - 60, 64 + SAFE_TOP - OY, s.muted ? '♪̸' : '♪', 44, COLORS.cyan).setInteractive({ useHandCursor: true });
     mute.setAlpha(s.muted ? 0.4 : 1);
     mute.on('pointerup', () => {
       s.muted = !s.muted;

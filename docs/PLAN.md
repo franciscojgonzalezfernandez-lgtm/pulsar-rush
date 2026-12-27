@@ -18,7 +18,9 @@ Leyenda: ✅ hecho · 🔜 siguiente · ⏳ pendiente · 👤 requiere al dueño
 - ✅ Bonus por anuncio (×3 al terminar, ×2 durante 3 partidas) y botón "sin anuncios", ambos con simulador
 - ✅ Música generativa propia, vibración háptica, filas de bloques móviles desde la etapa 3
 - ✅ Pantallas alargadas (hasta 20:9) sin bandas y margen seguro para notch / isla dinámica
-- ✅ Web de pruebas instalable en la pantalla de inicio (`.github/workflows/pages.yml`)
+- ✅ Web de pruebas instalable en la pantalla de inicio (`.github/workflows/pages.yml`), publicada en
+  <https://franciscojgonzalezfernandez-lgtm.github.io/pulsar-rush/> (GitHub Pages activado el 2026-12-27;
+  se vuelve a publicar con cada subida a `main`)
 - ⏳ Suavizar picos de dificultad a partir de la etapa 50
 - ⏳ Rendimiento en gama baja (objetivo 60 fps) y prueba en teléfonos reales 👤
 - ⏳ Más variedad: nuevos tipos de obstáculo y núcleos con patrones
@@ -47,7 +49,6 @@ Leyenda: ✅ hecho · 🔜 siguiente · ⏳ pendiente · 👤 requiere al dueño
 - ⏳ Prueba cerrada → revisión → lanzamiento
 
 ## Qué necesito del dueño (resumen, por orden)
-0. Activar GitHub Pages: Settings → Pages → Source: **GitHub Actions** (un clic; publica la web de pruebas).
 1. Crear la cuenta de Google Play Console ya, por la espera de 14 días.
 2. Confirmar el nombre.
 3. Cuenta de Apple Developer y de AdMob cuando lleguemos a las fases 4–5.

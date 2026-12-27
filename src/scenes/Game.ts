@@ -13,7 +13,7 @@ import {
   SCROLL_SPEED,
   W,
 } from '../config';
-import { fireRateMult, fmt, runCredits, startPower } from '../core/economy';
+import { BOOST_MULT, fireRateMult, fmt, runCredits, startPower } from '../core/economy';
 import { tierFor, type Tier } from '../core/evolution';
 import { applyGate, chargeGate, gateLabel, isGood, type Gate } from '../core/gates';
 import { t, lang } from '../core/i18n';
@@ -81,8 +81,6 @@ export class GameScene extends Phaser.Scene {
   private elapsed = 0;
   private paused = false;
   private pauseUi?: Phaser.GameObjects.Container;
-  private tutorial = false;
-  private tipsShown = new Set<string>();
 
   constructor() {
     super('Game');
@@ -101,8 +99,6 @@ export class GameScene extends Phaser.Scene {
     this.elapsed = 0;
     this.paused = false;
     this.pauseUi = undefined;
-    this.tutorial = save.runs === 0;
-    this.tipsShown.clear();
     music.start();
     this.core = undefined;
     this.coreTime = CORE_TIME;
@@ -236,7 +232,6 @@ export class GameScene extends Phaser.Scene {
     for (const row of this.rows) {
       row.y += dy;
       row.c.y = row.y;
-      if (this.tutorial && row.y > 120 && row.y < 400) this.tutorialTip(row);
       if (row.kind === 'gates') {
         if (!row.used && row.y >= PLAYER_Y - 50) this.passGate(row);
       } else {
@@ -261,7 +256,6 @@ export class GameScene extends Phaser.Scene {
         onComplete: () => {
           if (this.phase === 'approach') this.phase = 'core';
           this.coreTimerText?.setVisible(true);
-          if (this.tutorial) this.tip('core', t.tipCore);
         },
       });
     }
@@ -472,22 +466,7 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: tx, y: y - 110, alpha: 0, duration: 700, ease: 'Cubic.out', onComplete: () => tx.destroy() });
   }
 
-  // ---------- tutorial y pausa ----------
-
-  private tutorialTip(row: RowView) {
-    const i = this.rows.indexOf(row);
-    if (row.kind === 'blocks') this.tip('blocks', t.tipBlocks);
-    else if (i === 0) this.tip('gates', t.tipGates);
-    else this.tip('charge', t.tipCharge);
-  }
-
-  private tip(id: string, text: string) {
-    if (this.tipsShown.has(id)) return;
-    this.tipsShown.add(id);
-    const tx = neonText(this, W / 2, H * 0.52, text, 34, COLORS.white).setAlpha(0);
-    this.tweens.add({ targets: tx, alpha: 1, duration: 200 });
-    this.tweens.add({ targets: tx, alpha: 0, delay: 1900, duration: 300, onComplete: () => tx.destroy() });
-  }
+  // ---------- pausa ----------
 
   private setPaused(on: boolean) {
     if (on === this.paused || this.phase === 'over') return;
@@ -538,11 +517,13 @@ export class GameScene extends Phaser.Scene {
     const save = load();
     const coreFraction = 1 - this.coreHp / this.stage.coreHp;
     const cleared = outcome === 'cleared';
-    const credits = runCredits(
+    const boosted = save.boostRuns > 0;
+    const credits = (boosted ? BOOST_MULT : 1) * runCredits(
       { stage: this.stage.stage, progress: Math.min(1, this.travelled / this.trackLength), blocksDestroyed: this.blocksDestroyed, coreFraction, cleared },
       save.upgrades.earn,
     );
     save.runs++;
+    if (boosted) save.boostRuns--;
     if (cleared) save.stage++;
     persist();
     if (outcome === 'destroyed') {
@@ -553,7 +534,7 @@ export class GameScene extends Phaser.Scene {
       this.powerText.setVisible(false);
       this.trail.stop();
     }
-    const data: ResultData = { outcome, credits, stage: this.stage.stage, coreFraction };
+    const data: ResultData = { outcome, credits, stage: this.stage.stage, coreFraction, boosted };
     this.time.delayedCall(cleared ? 1100 : 800, () => {
       this.cameras.main.fadeOut(250);
       this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Result', data));

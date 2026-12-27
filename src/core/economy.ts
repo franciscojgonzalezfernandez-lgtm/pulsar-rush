@@ -46,6 +46,12 @@ export function runCredits(s: RunStats, earnLevel: number): number {
   return Math.round(raw * earnMult(earnLevel));
 }
 
+/** Bonus por anuncio en el menú: créditos ×2 durante unas partidas. */
+export const BOOST_RUNS = 3;
+export const BOOST_MULT = 2;
+/** Multiplicador del anuncio recompensado al terminar la partida. */
+export const REWARD_MULT = 3;
+
 export function fmt(n: number): string {
   if (n < 1000) return String(Math.floor(n));
   const units = ['K', 'M', 'B', 'T'];

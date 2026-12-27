@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { COL_W, COLORS, H, W } from '../config';
 import { TIERS } from '../core/evolution';
 import { makeRng } from '../core/rng';
+import { load } from '../core/save';
 
 /** Genera todas las texturas por código: el juego no usa imágenes externas. */
 export class BootScene extends Phaser.Scene {
@@ -16,7 +17,8 @@ export class BootScene extends Phaser.Scene {
     this.makeGrid();
     this.makeShapes();
     TIERS.forEach((t) => this.makeShip(t.id));
-    this.scene.start('Menu');
+    // Primera vez: directo a jugar, sin menú ni tutorial.
+    this.scene.start(load().runs === 0 ? 'Game' : 'Menu');
   }
 
   private canvas(key: string, w: number, h: number) {

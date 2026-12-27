@@ -15,9 +15,11 @@ Las puertas nunca bajan la potencia de 1; solo chocar con bloques puede destruir
 Toda partida da créditos por distancia recorrida, bloques rotos y daño al núcleo.
 
 ## Monetización (diseño)
-- Recompensado: duplicar créditos al terminar (ya en la interfaz, con simulador).
+- Recompensado al terminar: triplica los créditos de la partida.
+- Recompensado en el menú: créditos ×2 durante las 3 partidas siguientes.
 - Intersticial: cada 3 partidas al pulsar Continuar.
-- Compra única "sin anuncios": quita intersticiales, mantiene los recompensados opcionales.
+- Compra única "sin anuncios": quita los intersticiales; los recompensados siguen siendo opcionales.
+- Hoy anuncios y compra son simuladores (`src/services/ads.ts`, `purchases.ts`).
 
 ## Parámetros
 Todos en `src/config.ts`, `src/core/economy.ts`, `src/core/level.ts` y `src/core/evolution.ts`.

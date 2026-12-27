@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import { COLORS, OY, SAFE_TOP, W } from '../config';
-import { UPGRADE_IDS, fmt, upgradeCost, startPower, type UpgradeId } from '../core/economy';
+import { BOOST_RUNS, UPGRADE_IDS, fmt, upgradeCost, startPower, type UpgradeId } from '../core/economy';
 import { tierFor } from '../core/evolution';
 import { t } from '../core/i18n';
 import { load, persist } from '../core/save';
+import { ads } from '../services/ads';
 import { music, sfx } from '../services/audio';
+import { purchases } from '../services/purchases';
 import { addBackground, makeButton, neonText, type Button } from '../ui/widgets';
 
 const UP_COLOR: Record<UpgradeId, number> = { power: COLORS.cyan, rate: COLORS.yellow, earn: COLORS.green };
@@ -51,12 +53,37 @@ export class MenuScene extends Phaser.Scene {
       this.cards.push({ id, lvl, btn });
     });
 
-    const play = makeButton(this, W / 2, 1110, 420, 120, t.play, COLORS.magenta, () => {
+    const play = makeButton(this, W / 2, 1090, 420, 112, t.play, COLORS.magenta, () => {
       sfx.click();
       music.start();
       this.scene.start('Game');
     }, 56);
     this.tweens.add({ targets: play, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+
+    // Bonus por anuncio y compra para quitar anuncios.
+    const boost = makeButton(this, 190, 1222, 320, 72, '', COLORS.green, async () => {
+      if (s.boostRuns > 0) return;
+      boost.setEnabled(false);
+      if (await ads.showRewarded()) {
+        s.boostRuns = BOOST_RUNS;
+        persist();
+        sfx.buy();
+      }
+      paintExtras();
+    }, 26);
+    const noAds = makeButton(this, 530, 1222, 320, 72, '', COLORS.violet, async () => {
+      if (s.noAds) return;
+      noAds.setEnabled(false);
+      if (await purchases.buyNoAds()) sfx.buy();
+      paintExtras();
+    }, 24);
+    const paintExtras = () => {
+      boost.label.setText(s.boostRuns > 0 ? `${t.boostOn} · ${s.boostRuns}` : t.boost);
+      boost.setEnabled(s.boostRuns === 0);
+      noAds.label.setText(s.noAds ? t.noAdsOn : t.noAds);
+      noAds.setEnabled(!s.noAds);
+    };
+    paintExtras();
 
     const mute = neonText(this, W - 60, 64 + SAFE_TOP - OY, s.muted ? '♪̸' : '♪', 44, COLORS.cyan).setInteractive({ useHandCursor: true });
     mute.setAlpha(s.muted ? 0.4 : 1);

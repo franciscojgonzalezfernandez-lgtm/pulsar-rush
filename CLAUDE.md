@@ -27,11 +27,13 @@ Ver `docs/PLAN.md` (fases, qué está hecho y qué depende del dueño).
 - `src/core/` — lógica pura y testeada, sin Phaser: puertas, generación de etapas (determinista
   por semilla), economía, evoluciones, guardado, textos es/en. **Toda regla de juego va aquí.**
 - `src/scenes/` — Boot (texturas), Menu (mejoras), Game (partida), Result.
-- `src/services/` — `ads.ts` (interfaz + simulador; AdMob se enchufa con `setAdsProvider`), audio.
+- `src/services/` — `ads.ts` y `purchases.ts` (interfaz + simulador; AdMob y las compras
+  reales se enchufan con `setAdsProvider` / `setPurchasesProvider`), audio, haptics.
 - `src/ui/widgets.ts` — texto neón, botones, fondo compartido.
 - `src/config.ts` — resolución lógica 720×1280 (vertical), velocidades, colores.
 
 ## Convenciones
+- Sin tutorial: el primer arranque va directo a la partida (decisión del dueño).
 - Idioma del código y commits: comentarios en español, identificadores en inglés.
 - Cualquier cambio de equilibrio se hace en `src/core/economy.ts` / `level.ts` / `tuning.ts` y debe
   pasar `tests/balance.test.ts` (simulador en `src/core/sim.ts`).

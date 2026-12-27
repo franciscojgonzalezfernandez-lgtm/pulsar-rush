@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { COLORS, OY, W } from '../config';
-import { fmt } from '../core/economy';
+import { fmt, REWARD_MULT } from '../core/economy';
 import { t } from '../core/i18n';
 import { load, persist } from '../core/save';
 import { ads } from '../services/ads';
@@ -12,6 +12,7 @@ export interface ResultData {
   credits: number;
   stage: number;
   coreFraction: number;
+  boosted: boolean;
 }
 
 export class ResultScene extends Phaser.Scene {
@@ -37,7 +38,7 @@ export class ResultScene extends Phaser.Scene {
 
     neonText(this, W / 2, 500, `${t.coreDamage}  ${Math.round(data.coreFraction * 100)}%`, 28, COLORS.cyan, false);
 
-    neonText(this, W / 2, 620, t.credits, 30, COLORS.yellow, false);
+    neonText(this, W / 2, 620, data.boosted ? `${t.credits} · ${t.bonus}` : t.credits, 30, COLORS.yellow, false);
     const amount = neonText(this, W / 2, 710, '◆ 0', 84, COLORS.yellow);
     let earned = data.credits;
     const counter = { v: 0 };
@@ -49,12 +50,12 @@ export class ResultScene extends Phaser.Scene {
     save.credits += earned;
     persist();
 
-    const dbl = makeButton(this, W / 2, 900, 440, 100, t.double, COLORS.green, async () => {
+    const dbl = makeButton(this, W / 2, 900, 440, 100, t.triple, COLORS.green, async () => {
       dbl.setEnabled(false);
       if (await ads.showRewarded()) {
-        save.credits += earned;
+        save.credits += earned * (REWARD_MULT - 1);
         persist();
-        earned *= 2;
+        earned *= REWARD_MULT;
         count(earned);
         sfx.buy();
         dbl.setVisible(false);

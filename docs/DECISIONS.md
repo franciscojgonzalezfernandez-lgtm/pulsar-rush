@@ -19,6 +19,10 @@
 | 15 | 2026-12-27 | Carga de puertas limitada a 10 impactos | Sin tope, la cadencia alta disparaba la potencia sin control | Claude |
 | 16 | 2026-12-27 | Web de pruebas en GitHub Pages | Permite probar en iPhone y Android sin cuentas de desarrollador | Claude |
 | 17 | 2026-12-27 | Alto lógico variable (1280–1600) | Aprovecha pantallas 19,5:9 sin bandas negras | Claude |
+| 18 | 2026-12-27 | Sin tutorial: la primera vez la app abre directamente en la partida | Petición del dueño | Dueño |
+| 19 | 2026-12-27 | Bonus por anuncio: ×3 créditos al terminar la partida y ×2 durante 3 partidas desde el menú | El dueño quiere multiplicadores de dinero a cambio de ver anuncios | Dueño / Claude (valores) |
+| 20 | 2026-12-27 | Compra "sin anuncios" en el menú: quita los intersticiales; los recompensados siguen siendo opcionales | Petición del dueño | Dueño |
+| 21 | 2026-12-27 | Un vídeo de referencia del género sirve para ritmo y sensaciones, no para copiar arte, interfaz ni niveles | Mantener el juego original (decisión 1) | Claude |
 
 ## Decisiones abiertas (del dueño)
 - Nombre definitivo y `appId` (antes de la primera subida a tienda).

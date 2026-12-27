@@ -14,7 +14,8 @@ Leyenda: ✅ hecho · 🔜 siguiente · ⏳ pendiente · 👤 requiere al dueño
 - ✅ Simulador de equilibrio (`src/core/sim.ts`) y test de regresión: el jugador medio necesita
   1–5 partidas por etapa en las 40 primeras; nadie se queda atascado
 - ✅ Las puertas ya no destruyen la nave y toda partida da créditos (evita bloqueos de progreso)
-- ✅ Tutorial de primera partida, botón de pausa y pausa automática al salir de la app
+- ✅ Sin tutorial: el primer arranque abre directamente la partida. Botón de pausa y pausa automática al salir de la app
+- ✅ Bonus por anuncio (×3 al terminar, ×2 durante 3 partidas) y botón "sin anuncios", ambos con simulador
 - ✅ Música generativa propia, vibración háptica, filas de bloques móviles desde la etapa 3
 - ✅ Pantallas alargadas (hasta 20:9) sin bandas y margen seguro para notch / isla dinámica
 - ✅ Web de pruebas instalable en la pantalla de inicio (`.github/workflows/pages.yml`)

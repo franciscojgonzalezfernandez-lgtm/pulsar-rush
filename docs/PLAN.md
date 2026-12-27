@@ -8,6 +8,7 @@ Leyenda: ✅ hecho · 🔜 siguiente · ⏳ pendiente · 👤 requiere al dueño
 - ✅ 6 evoluciones, puertas cargables, bloques, guardado local, es/en, sonido sintetizado
 - ✅ Proyectos nativos Android e iOS generados con Capacitor, bloqueados en vertical
 - ✅ Verificado con un bot en navegador: etapas 1 y 4 completadas sin errores
+- ✅ Repositorio en GitHub con CI en verde: tests, build web y APK de depuración de Android
 
 ## Fase 2 — Pulido y equilibrio 🔜
 - ⏳ Curva de dificultad: simular 50 etapas con un bot y ajustar costes/recompensas
@@ -40,11 +41,10 @@ Leyenda: ✅ hecho · 🔜 siguiente · ⏳ pendiente · 👤 requiere al dueño
 - ⏳ Prueba cerrada → revisión → lanzamiento
 
 ## Qué necesito del dueño (resumen, por orden)
-1. Un repositorio de GitHub para guardar el proyecto (activa la CI y el APK de pruebas).
-2. Crear la cuenta de Google Play Console ya, por la espera de 14 días.
-3. Confirmar el nombre.
-4. Cuenta de Apple Developer y de AdMob cuando lleguemos a las fases 4–5.
+1. Crear la cuenta de Google Play Console ya, por la espera de 14 días.
+2. Confirmar el nombre.
+3. Cuenta de Apple Developer y de AdMob cuando lleguemos a las fases 4–5.
 
 ## No verificado todavía
-- El job `android-debug` de la CI no se ha ejecutado (aquí no hay Android SDK).
+- El APK de pruebas se compila en la CI, pero no se ha instalado en ningún dispositivo.
 - No se ha probado en ningún teléfono real ni se ha compilado iOS.

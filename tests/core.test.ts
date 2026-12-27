@@ -1,13 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { generateCourse } from '../src/core/course';
-import { finishDistance, flightCash, fmt, upgradeCost, worldMult } from '../src/core/economy';
+import { AD_WHEEL, finishDistance, flightCash, fmt, spinWheel, upgradeCost, worldMult } from '../src/core/economy';
 import { Flight } from '../src/core/flight';
 import { initialState, specFor, step } from '../src/core/physics';
-import { defaultSave, parseSave } from '../src/core/save';
+import { advanceWorld, defaultSave, parseSave, switchWorld } from '../src/core/save';
 import { simulateFlight, simulateLevel } from '../src/core/sim';
 import { tierFor, worldFor } from '../src/core/worlds';
 
 describe('physics', () => {
+  it('pitch input changes the climb and leaving the airspace ends the flight', () => {
+    const spec = specFor(10, 10);
+    const up = initialState(spec);
+    const down = initialState(spec);
+    for (let i = 0; i < 120; i++) {
+      step(up, spec, { thrust: true, steer: 0, pitch: 1 }, 1 / 60);
+      step(down, spec, { thrust: true, steer: 0, pitch: -1 }, 1 / 60);
+    }
+    expect(up.y).toBeGreaterThan(down.y + 10);
+    const f = new Flight(specFor(40, 40), generateCourse(1));
+    const types: string[] = [];
+    for (let i = 0; i < 60 * 60 && !f.over; i++) types.push(...f.step({ thrust: true, steer: 0, pitch: 1 }, 1 / 60).map((e) => e.type));
+    expect(types).toContain('airspaceOut');
+    expect(types).toContain('airspaceLost');
+    expect(f.finished).toBe(false);
+  });
   it('thrust burns fuel and coasting does not', () => {
     const spec = specFor(0, 0);
     const a = initialState(spec);
@@ -34,10 +50,9 @@ describe('physics', () => {
     expect(s.y).toBe(0);
   });
   it('each upgrade flies farther', () => {
-    const base = simulateFlight(1, { engine: 2, fuel: 2, glide: 2, income: 0 }).distance;
-    expect(simulateFlight(1, { engine: 3, fuel: 2, glide: 2, income: 0 }).distance).toBeGreaterThan(base);
-    expect(simulateFlight(1, { engine: 2, fuel: 3, glide: 2, income: 0 }).distance).toBeGreaterThan(base);
-    expect(simulateFlight(1, { engine: 2, fuel: 2, glide: 3, income: 0 }).distance).toBeGreaterThan(base);
+    const base = simulateFlight(1, { engine: 2, fuel: 2, income: 0 }).distance;
+    expect(simulateFlight(1, { engine: 3, fuel: 2, income: 0 }).distance).toBeGreaterThan(base);
+    expect(simulateFlight(1, { engine: 2, fuel: 3, income: 0 }).distance).toBeGreaterThan(base);
   });
 });
 
@@ -67,8 +82,19 @@ describe('course and flight', () => {
     expect(f.targets).toBe(1);
   });
   it('a strong rocket reaches the finish line', () => {
-    const r = simulateFlight(1, { engine: 30, fuel: 30, glide: 30, income: 0 });
+    const r = simulateFlight(1, { engine: 30, fuel: 30, income: 0 });
     expect(r.finished).toBe(true);
+  });
+  it('destroyed targets never come back', () => {
+    const c = generateCourse(1);
+    const t = c.items.find((i) => i.kind === 'target')!;
+    c.items = [{ ...t, x: 0, y: 30, z: 40, r: 60, h: 0 }];
+    const a = new Flight(specFor(5, 0), c);
+    for (let i = 0; i < 240 && !a.over; i++) a.step({ thrust: true, steer: 0 }, 1 / 60);
+    expect(a.destroyedNow).toEqual([t.id]);
+    const b = new Flight(specFor(5, 0), c, a.destroyedNow);
+    for (let i = 0; i < 240 && !b.over; i++) b.step({ thrust: true, steer: 0 }, 1 / 60);
+    expect(b.targets).toBe(0);
   });
 });
 
@@ -90,14 +116,14 @@ describe('economy and progression', () => {
       const r = simulateLevel(level);
       expect(r.finished).toBe(true);
       expect(r.flights).toBeGreaterThanOrEqual(10);
-      expect(r.flights).toBeLessThanOrEqual(40);
+      expect(r.flights).toBeLessThanOrEqual(60);
     }
   });
   it('formats numbers and evolves the rocket', () => {
     expect(fmt(999)).toBe('999');
     expect(fmt(1500)).toBe('1.50K');
-    expect(tierFor({ engine: 0, fuel: 0, glide: 0 })).toBe(0);
-    expect(tierFor({ engine: 40, fuel: 40, glide: 40 })).toBe(5);
+    expect(tierFor({ engine: 0, fuel: 0 })).toBe(0);
+    expect(tierFor({ engine: 40, fuel: 40 })).toBe(5);
   });
   it('changes theme every world and gets longer', () => {
     expect([1, 2, 3].map((l) => worldFor(l).kind)).toEqual(['land', 'sea', 'space']);
@@ -105,8 +131,26 @@ describe('economy and progression', () => {
     expect(finishDistance(3)).toBe(6000);
     for (let l = 1; l <= 6; l++) expect(generateCourse(l).items.filter((i) => i.kind === 'target').length).toBeGreaterThan(15);
   });
+  it('ad wheel favours small multipliers', () => {
+    expect(AD_WHEEL.map((s) => s.mult)).toEqual([2, 3, 6, 10]);
+    for (let i = 1; i < AD_WHEEL.length; i++) expect(AD_WHEEL[i].weight).toBeLessThan(AD_WHEEL[i - 1].weight);
+    expect(spinWheel(0)).toBe(0);
+    expect(spinWheel(0.999)).toBe(3);
+  });
+  it('keeps each world\'s missile when switching', () => {
+    const s = defaultSave();
+    s.upgrades.engine = 5;
+    s.best = 900;
+    s.destroyed = [3];
+    advanceWorld(s);
+    expect([s.level, s.maxLevel, s.upgrades.engine, s.best]).toEqual([2, 2, 0, 0]);
+    switchWorld(s, 1);
+    expect([s.level, s.upgrades.engine, s.best, s.destroyed]).toEqual([1, 5, 900, [3]]);
+    switchWorld(s, 3);
+    expect(s.level).toBe(1);
+  });
   it('tolerates corrupt or partial saves', () => {
     expect(parseSave('{{{')).toEqual(defaultSave());
-    expect(parseSave('{"cash":7,"upgrades":{"fuel":2}}').upgrades).toEqual({ engine: 0, fuel: 2, glide: 0, income: 0 });
+    expect(parseSave('{"cash":7,"upgrades":{"fuel":2}}').upgrades).toEqual({ engine: 0, fuel: 2, income: 0 });
   });
 });

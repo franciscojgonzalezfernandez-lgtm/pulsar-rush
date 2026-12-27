@@ -6,8 +6,10 @@ const VERT = /* glsl */ `
 attribute float aSize;
 attribute vec4 aColor;
 varying vec4 vColor;
+varying float vSeed;
 void main() {
   vColor = aColor;
+  vSeed = float(gl_VertexID) * 0.618;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_PointSize = aSize * (320.0 / -mv.z);
   gl_Position = projectionMatrix * mv;
@@ -15,10 +17,25 @@ void main() {
 const FRAG = /* glsl */ `
 precision mediump float;
 varying vec4 vColor;
+varying float vSeed;
+uniform float uSoft;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
 void main() {
-  float d = length(gl_PointCoord - 0.5);
-  float a = smoothstep(0.5, 0.0, d);
-  gl_FragColor = vec4(vColor.rgb, vColor.a * a);
+  vec2 c = gl_PointCoord - 0.5;
+  float cs = cos(vSeed), sn = sin(vSeed);
+  vec2 q = vec2(c.x * cs - c.y * sn, c.x * sn + c.y * cs);
+  // Borde irregular, como una bocanada de humo o una lengua de fuego.
+  float n = noise(q * 5.0 + vSeed) * 0.6 + noise(q * 11.0 - vSeed) * 0.4;
+  float d = length(c) * (1.0 + (n - 0.5) * 0.9);
+  float a = smoothstep(0.5, 0.12, d);
+  // El humo se ilumina por arriba y se oscurece por abajo.
+  float lit = mix(1.0, 0.62 + 0.55 * (0.5 - c.y) + 0.25 * n, uSoft);
+  gl_FragColor = vec4(vColor.rgb * lit, vColor.a * a);
 }`;
 
 interface P {
@@ -56,7 +73,7 @@ export class Effects {
     geo.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1));
     this.points = new THREE.Points(
       geo,
-      new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }),
+      new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uSoft: { value: additive ? 0 : 1 } }, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }),
     );
     this.points.frustumCulled = false;
     scene.add(this.points);

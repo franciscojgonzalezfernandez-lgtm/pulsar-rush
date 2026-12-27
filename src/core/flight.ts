@@ -1,9 +1,9 @@
 import type { Course, CourseItem } from './course';
-import { initialState, speedOf, step, type FlightInput, type FlightState, type RocketSpec } from './physics';
+import { AIRSPACE_CEILING, AIRSPACE_GRACE, initialState, speedOf, step, type FlightInput, type FlightState, type RocketSpec } from './physics';
 
 export type FlightEvent =
   | { type: 'target' | 'fuel' | 'obstacle'; item: CourseItem }
-  | { type: 'bounce' | 'splash' | 'finish' };
+  | { type: 'bounce' | 'splash' | 'finish' | 'airspaceOut' | 'airspaceBack' | 'airspaceLost' };
 
 export const FUEL_BOOST = 10;
 export const FUEL_GAIN = 0.22;
@@ -16,13 +16,20 @@ export class Flight {
   targetValue = 0;
   pickups = 0;
   finished = false;
+  /** Segundos que quedan para volver al espacio aéreo; null si se está dentro. */
+  airspaceLeft: number | null = null;
+  /** Ids de objetivos destruidos en este vuelo. */
+  readonly destroyedNow: number[] = [];
   private used = new Set<number>();
   private cursor = 0;
 
+  /** `destroyed`: objetivos ya destruidos en vuelos anteriores, que no vuelven a aparecer. */
   constructor(
     readonly spec: RocketSpec,
     readonly course: Course,
+    destroyed: Iterable<number> = [],
   ) {
+    for (const id of destroyed) this.used.add(id);
     this.state = initialState(spec);
   }
 
@@ -62,6 +69,7 @@ export class Flight {
         s.fuel = Math.min(1, s.fuel + FUEL_GAIN);
       } else {
         this.targets++;
+        this.destroyedNow.push(it.id);
         this.targetValue += it.value;
         // Atravesar un objetivo lo destruye y apenas frena el misil.
         s.vx *= 0.94;
@@ -73,6 +81,25 @@ export class Flight {
     if (surface !== 'none') {
       // Si el impacto final destruye un objetivo, cuenta: el vuelo termina igualmente.
       events.push({ type: surface });
+    }
+    // Espacio aéreo: demasiado alto inicia una cuenta atrás; si no se vuelve, se pierde el misil.
+    if (s.alive) {
+      if (s.y > AIRSPACE_CEILING) {
+        if (this.airspaceLeft === null) {
+          this.airspaceLeft = AIRSPACE_GRACE;
+          events.push({ type: 'airspaceOut' });
+        } else {
+          this.airspaceLeft -= dt;
+          if (this.airspaceLeft <= 0) {
+            this.airspaceLeft = 0;
+            s.alive = false;
+            events.push({ type: 'airspaceLost' });
+          }
+        }
+      } else if (this.airspaceLeft !== null) {
+        this.airspaceLeft = null;
+        events.push({ type: 'airspaceBack' });
+      }
     }
     if (s.alive && s.z >= this.course.finish) {
       this.finished = true;

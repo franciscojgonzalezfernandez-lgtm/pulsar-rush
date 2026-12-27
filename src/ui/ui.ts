@@ -1,72 +1,84 @@
 import {
+  AD_WHEEL,
   BOOST_RUNS,
   CRATE_COOLDOWN_MS,
   MAX_LEVEL,
-  REWARD_MULT,
   UPGRADE_IDS,
   crateCash,
   finishDistance,
   fmt,
   incomeMult,
+  spinWheel,
   upgradeCost,
   worldMult,
   type UpgradeId,
 } from '../core/economy';
+import { generateCourse } from '../core/course';
 import { lang, t } from '../core/i18n';
-import { FREE_CASH_PER_DAY, freshUpgrades, load, persist } from '../core/save';
+import { AIRSPACE_GRACE } from '../core/physics';
+import { FREE_CASH_PER_DAY, advanceWorld, load, persist, switchWorld } from '../core/save';
 import { TIER_NAMES, tierFor, worldFor } from '../core/worlds';
 import type { FlightSummary, Game, HudData } from '../game/game';
 import { ads } from '../services/ads';
 import { music, sfx } from '../services/audio';
 import { purchases } from '../services/purchases';
+import { SVG, ic, type IconName } from './icons';
 
-const ICONS: Record<UpgradeId, string> = { engine: '🔥', fuel: '⛽', glide: '🪽', income: '◆' };
-const CLS: Record<UpgradeId, string> = { engine: 'e', fuel: 'f', glide: 'g', income: 'i' };
+const ICONS: Record<UpgradeId, IconName> = { engine: 'engine', fuel: 'fuel', income: 'income' };
+const CLS: Record<UpgradeId, string> = { engine: 'e', fuel: 'f', income: 'i' };
 const PACKS = [
   { id: 'cash_s', mult: 2500, price: '0,99 €' },
   { id: 'cash_m', mult: 9000, price: '2,99 €' },
   { id: 'cash_l', mult: 30000, price: '6,99 €' },
 ];
+/** Sectores de la ruleta: 20 casillas repartidas 10/6/3/1 = 50/30/15/5 %. */
+const WHEEL_SEGMENTS = [0, 1, 0, 2, 0, 1, 0, 1, 0, 2, 0, 1, 0, 3, 0, 1, 0, 2, 0, 1];
+const WHEEL_COLORS = ['#2f6fd6', '#2fa866', '#d98a1f', '#d6332f'];
 
 const h = (html: string) => {
   const d = document.createElement('div');
   d.innerHTML = html.trim();
   return d.firstElementChild as HTMLElement;
 };
+const coinHtml = () => ic('coin', 'coin');
 
-/** Interfaz en HTML sobre el lienzo 3D: hangar, HUD de vuelo, resultados, tienda y pausa. */
+/** Interfaz en HTML sobre el lienzo 3D: hangar, HUD de vuelo, resultados, ruleta, tienda y pausa. */
 export class UI {
   private root = document.getElementById('ui')!;
   private game!: Game;
   private hangar!: HTMLElement;
   private hud!: HTMLElement;
-  private topCash!: HTMLElement;
   private els: Record<string, HTMLElement> = {};
-  private crateTimer = 0;
+  private shownCash = 0;
+  private cashAnim = 0;
+  private targetCounts = new Map<number, number>();
 
   attach(game: Game) {
     this.game = game;
     this.build();
+    this.shownCash = load().cash;
     this.showHangar();
   }
 
   private build() {
     this.root.innerHTML = '';
     const top = h(`<div class="top">
-      <div class="cash glass">◆ <span data-k="cash">0</span></div>
+      <div class="cash glass" data-k="bank">${coinHtml()}<span data-k="cash">0</span></div>
+      <button class="icon glass nav" data-k="prev">${SVG.prev}</button>
       <div class="pill glass" data-k="world"></div>
+      <button class="icon glass nav" data-k="next">${SVG.next}</button>
       <div class="spacer"></div>
-      <button class="icon glass" data-k="pause">II</button>
-      <button class="icon glass" data-k="mute">♪</button>
+      <button class="icon glass" data-k="pause">${SVG.pause}</button>
+      <button class="icon glass" data-k="mute"></button>
     </div>`);
     const progress = h(`<div class="progress glass">
-      <div class="row"><span data-k="dist">0 m</span><span data-k="finish"></span></div>
-      <div class="track"><i data-k="bar" style="width:0%"></i><b data-k="bestmark" style="left:0%"></b></div>
+      <div class="row"><span data-k="dist">0 m</span><span class="fin">${ic('flag', 'mini')}<span data-k="finish"></span></span></div>
+      <div class="track"><i data-k="bar" style="width:0%"></i><b data-k="bestmark" style="left:0%"><em>${t.recordMark}</em></b><u></u></div>
     </div>`);
     this.hangar = h(`<div id="hangar">
       <div class="side">
         <div>
-          <button class="chip glass" data-k="shop">🛒<br>${t.shop}</button>
+          <button class="chip glass" data-k="shop">${ic('shop')}<span>${t.shop}</span></button>
           <button class="chip glass go" data-k="boost"></button>
         </div>
         <div>
@@ -76,10 +88,12 @@ export class UI {
       </div>
       <div class="title">PULSAR RUSH</div>
       <div class="tier" data-k="tier"></div>
+      <div class="status" data-k="status"></div>
       <div class="launch"><div class="big">${t.hold}</div><div class="sub">${t.holdSub}</div></div>
       <div class="upgrades" data-k="upgrades"></div>
     </div>`);
     this.hud = h(`<div id="hud" class="hidden">
+      <div class="airspace hidden" data-k="airspace"><div class="msg">${t.airspace}</div><div class="count" data-k="aircount">4</div><div class="sub">${t.airspaceBack}</div><div class="airbar"><i data-k="airfill"></i></div></div>
       <div class="toasts" data-k="toasts"></div>
       <div class="gauges glass">
         <div class="speed"><span data-k="speed">0</span><small>${t.speed}</small></div>
@@ -90,9 +104,8 @@ export class UI {
         <div class="alt"><b data-k="alt">0</b>ALT m</div>
       </div>
     </div>`);
-    this.root.append(top, progress, this.hangar, this.hud);
+    this.root.append(top, progress, this.hangar, this.hud, h('<div class="vignette" data-k="vignette"></div>'));
     this.root.querySelectorAll<HTMLElement>('[data-k]').forEach((e) => (this.els[e.dataset.k!] = e));
-    this.topCash = this.els.cash;
 
     this.els.mute.onclick = () => {
       const s = load();
@@ -105,6 +118,8 @@ export class UI {
     this.els.shop.onclick = () => this.openShop();
     this.els.noads.onclick = () => this.openNoAds();
     this.els.crate.onclick = () => this.openCrate();
+    this.els.prev.onclick = () => this.goWorld(-1);
+    this.els.next.onclick = () => this.goWorld(1);
     this.els.boost.onclick = async () => {
       const s = load();
       if (s.boostRuns > 0) return;
@@ -121,16 +136,92 @@ export class UI {
     window.setInterval(() => this.paintCrate(), 1000);
   }
 
+  // ---------- dinero ----------
+
+  /** Anima el contador hasta el dinero real. */
+  private syncCash(delay = 0) {
+    const to = load().cash;
+    const from = this.shownCash;
+    if (from === to) {
+      this.els.cash.textContent = fmt(to);
+      return;
+    }
+    const id = ++this.cashAnim;
+    const t0 = performance.now() + delay;
+    const tick = (now: number) => {
+      if (id !== this.cashAnim) return;
+      const k = Math.max(0, Math.min(1, (now - t0) / 500));
+      this.shownCash = from + (to - from) * k;
+      this.els.cash.textContent = fmt(this.shownCash);
+      if (k < 1) requestAnimationFrame(tick);
+      else this.shownCash = to;
+    };
+    requestAnimationFrame(tick);
+  }
+
+  /** Monedas que vuelan desde un punto de la pantalla hasta la banca. */
+  private flyCoins(x: number, y: number, count: number) {
+    const bank = this.els.bank.getBoundingClientRect();
+    const tx = bank.left + 18;
+    const ty = bank.top + bank.height / 2;
+    for (let i = 0; i < count; i++) {
+      const c = h(coinHtml());
+      c.classList.add('fly');
+      document.body.append(c);
+      const sx = x + (Math.random() - 0.5) * 70;
+      const sy = y + (Math.random() - 0.5) * 50;
+      const midX = (sx + tx) / 2 + (Math.random() - 0.5) * 120;
+      const midY = Math.min(sy, ty) - 40 - Math.random() * 60;
+      const anim = c.animate(
+        [
+          { transform: `translate(${x}px, ${y}px) scale(0.3)`, opacity: 0 },
+          { transform: `translate(${sx}px, ${sy}px) scale(1.1)`, opacity: 1, offset: 0.18 },
+          { transform: `translate(${midX}px, ${midY}px) scale(1)`, opacity: 1, offset: 0.6 },
+          { transform: `translate(${tx}px, ${ty}px) scale(0.45)`, opacity: 1 },
+        ],
+        { duration: 620 + i * 55, delay: i * 35, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'both' },
+      );
+      anim.onfinish = () => {
+        c.remove();
+        this.els.bank.classList.remove('bump');
+        void this.els.bank.offsetWidth;
+        this.els.bank.classList.add('bump');
+        if (i % 2 === 0) sfx.coin();
+      };
+    }
+    this.syncCash(600);
+  }
+
+  /** Dinero cobrado en pleno vuelo al destruir un objetivo. */
+  onCash(amount: number, x: number, y: number) {
+    const el = h(`<div class="pop">+${fmt(amount)}</div>`);
+    el.style.left = `${Math.max(50, Math.min(window.innerWidth - 50, x))}px`;
+    el.style.top = `${Math.max(120, y - 30)}px`;
+    document.body.append(el);
+    window.setTimeout(() => el.remove(), 1000);
+    this.flyCoins(x, y, 5);
+  }
+
   // ---------- pintado ----------
+
+  private targetsLeft(level: number): number {
+    let total = this.targetCounts.get(level);
+    if (total === undefined) {
+      total = generateCourse(level).items.filter((i) => i.kind === 'target').length;
+      this.targetCounts.set(level, total);
+    }
+    return total - load().destroyed.length;
+  }
 
   private paintTop() {
     const s = load();
-    this.topCash.textContent = fmt(s.cash);
+    this.syncCash();
     this.els.world.textContent = `${t.world} ${s.level} · ${worldFor(s.level).name[lang]}`;
-    this.els.mute.style.opacity = s.muted ? '0.4' : '1';
+    this.els.mute.innerHTML = s.muted ? SVG.mute : SVG.sound;
     const fin = finishDistance(s.level);
-    this.els.finish.textContent = `${t.finish} ${fin} m`;
+    this.els.finish.textContent = `${fin} m`;
     this.els.bestmark.style.left = `${Math.min(100, (s.best / fin) * 100)}%`;
+    this.els.bestmark.classList.toggle('hidden', s.best < 30);
     document.documentElement.style.setProperty('--c1', '#' + worldFor(s.level).ui.toString(16).padStart(6, '0'));
     document.documentElement.style.setProperty('--c2', '#' + worldFor(s.level).ui2.toString(16).padStart(6, '0'));
   }
@@ -138,11 +229,17 @@ export class UI {
   private paintHangar() {
     const s = load();
     this.paintTop();
+    this.els.prev.classList.toggle('hidden', s.maxLevel < 2);
+    this.els.next.classList.toggle('hidden', s.maxLevel < 2);
+    (this.els.prev as HTMLButtonElement).disabled = s.level <= 1;
+    (this.els.next as HTMLButtonElement).disabled = s.level >= s.maxLevel;
     this.els.dist.textContent = `${t.best} ${s.best} m`;
     this.els.bar.style.width = `${Math.min(100, (s.best / finishDistance(s.level)) * 100)}%`;
     this.els.tier.textContent = TIER_NAMES[tierFor(s.upgrades)][lang];
-    this.els.boost.innerHTML = s.boostRuns > 0 ? `<b>×2</b>${s.boostRuns} ${t.flights}` : `<b>▶ ×2</b>${t.boost}`;
-    this.els.noads.innerHTML = s.noAds ? `🚫<br>${t.noAdsOn}` : `🚫<br>${t.noAds}`;
+    const cleared = s.level < s.maxLevel;
+    this.els.status.innerHTML = `${cleared ? `<b>${t.cleared}</b> · ` : ''}${this.targetsLeft(s.level)} ${t.targetsLeft}`;
+    this.els.boost.innerHTML = `${ic('boost')}<span>${s.boostRuns > 0 ? `×2 · ${s.boostRuns} ${t.flights}` : t.boost}</span>`;
+    this.els.noads.innerHTML = `${ic('noads')}<span>${s.noAds ? t.noAdsOn : t.noAds}</span>`;
     this.paintCrate();
     const box = this.els.upgrades;
     box.innerHTML = '';
@@ -150,13 +247,13 @@ export class UI {
       const lvl = s.upgrades[id];
       const maxed = lvl >= MAX_LEVEL;
       const cost = upgradeCost(id, lvl, s.level);
-      const pips = Array.from({ length: 8 }, (_, i) => `<i class="${i < lvl % 8 || (lvl > 0 && lvl % 8 === 0) ? 'on' : ''}"></i>`).join('');
+      const pips = Array.from({ length: 6 }, (_, i) => `<i class="${i < lvl % 6 || (lvl > 0 && lvl % 6 === 0) ? 'on' : ''}"></i>`).join('');
       const card = h(`<div class="card glass ${CLS[id]}">
         <div class="name">${t[id]}</div>
-        <div class="ico">${ICONS[id]}</div>
+        <div class="ico">${ic(ICONS[id])}</div>
         <div class="lvl">${t.level} ${lvl + 1}</div>
         <div class="pips">${pips}</div>
-        <button class="cost" ${maxed || s.cash < cost ? 'disabled' : ''}>${maxed ? t.max : '◆ ' + fmt(cost)}</button>
+        <button class="cost" ${maxed || s.cash < cost ? 'disabled' : ''}>${maxed ? t.max : coinHtml() + fmt(cost)}</button>
       </div>`);
       card.querySelector('button')!.onclick = () => this.buy(id);
       box.append(card);
@@ -166,12 +263,15 @@ export class UI {
   private paintCrate() {
     if (!this.els.crate) return;
     const left = load().crateAt - Date.now();
-    if (left <= 0) this.els.crate.innerHTML = `📦<br>${t.crateReady}`;
-    else {
+    let label = t.crateReady;
+    if (left > 0) {
       const m = Math.floor(left / 60000);
       const sec = Math.floor((left % 60000) / 1000);
-      this.els.crate.innerHTML = `📦<br>${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+      label = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
     }
+    const span = this.els.crate.querySelector('span');
+    if (span) span.textContent = label;
+    else this.els.crate.innerHTML = `${ic('crate')}<span>${label}</span>`;
   }
 
   private buy(id: UpgradeId) {
@@ -191,20 +291,37 @@ export class UI {
     this.paintHangar();
   }
 
+  private goWorld(dir: number) {
+    const s = load();
+    const to = s.level + dir;
+    if (to < 1 || to > s.maxLevel) return;
+    switchWorld(s, to);
+    persist();
+    sfx.click();
+    this.game.loadWorld();
+    music.setTheme(worldFor(s.level).kind);
+    this.paintHangar();
+  }
+
   // ---------- estados ----------
 
   showHangar() {
     this.hangar.classList.remove('hidden');
     this.hud.classList.add('hidden');
     this.els.pause.classList.add('hidden');
+    this.els.vignette.style.opacity = '0';
     this.paintHangar();
   }
 
   onLaunch() {
+    music.setTheme(worldFor(load().level).kind);
     music.start();
     this.hangar.classList.add('hidden');
     this.hud.classList.remove('hidden');
     this.els.pause.classList.remove('hidden');
+    this.els.prev.classList.add('hidden');
+    this.els.next.classList.add('hidden');
+    this.els.airspace.classList.add('hidden');
     this.els.toasts.innerHTML = '';
   }
 
@@ -216,82 +333,138 @@ export class UI {
     this.els.alt.textContent = String(Math.max(0, Math.round(d.altitude)));
     this.els.dist.textContent = `${Math.round(d.distance)} m`;
     this.els.bar.style.width = `${Math.min(100, (d.distance / d.finish) * 100)}%`;
+    const out = d.airspace !== null;
+    this.els.airspace.classList.toggle('hidden', !out);
+    this.els.vignette.style.opacity = out ? '1' : '0';
+    if (out) {
+      this.els.aircount.textContent = String(Math.ceil(d.airspace!));
+      this.els.airfill.style.width = `${(d.airspace! / AIRSPACE_GRACE) * 100}%`;
+    }
   }
 
   toast(key: string, tone: 'good' | 'bad' | 'cash', parent: HTMLElement = this.els.toasts) {
     const text = (t as Record<string, string>)[key] ?? key;
     const el = h(`<div class="toast ${tone}">${text}</div>`);
-    if (parent === this.hangar) {
-      el.style.cssText = 'position:absolute;left:0;right:0;top:34%;text-align:center';
-    }
+    if (parent === this.hangar) el.style.cssText = 'position:absolute;left:0;right:0;top:34%;text-align:center';
     parent.append(el);
     window.setTimeout(() => el.remove(), 1300);
   }
 
   onEnd(r: FlightSummary) {
     const s = load();
-    this.paintTop();
-    let cash = r.cash;
+    this.els.airspace.classList.add('hidden');
+    this.els.vignette.style.opacity = '0';
+    const clearedNow = r.finished && !r.replay;
+    let total = r.cash + r.targetCash;
     const mult = incomeMult(s.upgrades.income) * (r.boosted ? 2 : 1);
     const wrap = h(`<div class="overlay"><div class="panel glass">
-      <h2 class="${r.finished ? 'win' : ''}">${r.finished ? t.worldCleared : t.flightReward}</h2>
-      <div class="line"><span>${t.distance}</span><span>${Math.round(r.distance)} m${r.record ? ' ★' : ''}</span></div>
+      <h2 class="${r.finished ? 'win' : ''}">${clearedNow ? t.worldCleared : r.lost ? t.airspaceLost : t.flightReward}</h2>
+      <div class="line"><span>${t.distance}</span><span>${Math.round(r.distance)} m${r.record ? ` · ${t.newRecord}` : ''}</span></div>
       <div class="line"><span>${t.targets}</span><span>${r.targets}</span></div>
       <div class="line"><span>${t.multiplier}</span><span>×${mult.toFixed(2)}</span></div>
-      <div class="totalbox"><small>${t.total}</small><b>◆ <span data-r="total">0</span></b></div>
-      ${r.finished ? `<div class="note">${t.newRocket}</div>` : ''}
-      <button class="btn ok" data-r="ad">▶ ${t.triple}</button>
-      <button class="btn ${r.finished ? 'pink' : 'ghost'}" data-r="ok">${r.finished ? t.nextWorld : t.cont}</button>
+      <div class="line"><span>${t.cashDistance}</span><span class="gold">${coinHtml()}${fmt(r.cash)}</span></div>
+      <div class="line"><span>${t.cashTargets}</span><span class="gold">${coinHtml()}${fmt(r.targetCash)}</span></div>
+      <div class="totalbox" data-r="box"><small>${t.total}</small><b>${coinHtml()}<span data-r="total">0</span></b></div>
+      ${clearedNow ? `<div class="note">${t.newRocket}</div>` : ''}
+      <button class="btn ok" data-r="ad">${ic('ad', 'mini')}${t.spin}</button>
+      <button class="btn ${clearedNow ? 'pink' : 'ghost'}" data-r="ok">${clearedNow ? t.nextWorld : t.cont}</button>
     </div></div>`);
-    const total = wrap.querySelector<HTMLElement>('[data-r=total]')!;
+    const totalEl = wrap.querySelector<HTMLElement>('[data-r=total]')!;
+    const box = wrap.querySelector<HTMLElement>('[data-r=box]')!;
     const count = (from: number, to: number) => {
       const t0 = performance.now();
       const tick = (now: number) => {
         const k = Math.min(1, (now - t0) / 700);
-        total.textContent = fmt(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+        totalEl.textContent = fmt(from + (to - from) * (1 - Math.pow(1 - k, 3)));
         if (k < 1) requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     };
-    count(0, cash);
+    const coinsFromBox = (n: number) => {
+      const b = box.getBoundingClientRect();
+      this.flyCoins(b.left + b.width / 2, b.top + b.height / 2, n);
+    };
+    count(0, total);
+    this.root.append(wrap);
+    // El dinero del vuelo viaja a la banca nada más mostrarse.
+    window.setTimeout(() => coinsFromBox(10), 750);
+
     const adBtn = wrap.querySelector<HTMLButtonElement>('[data-r=ad]')!;
     adBtn.onclick = async () => {
       adBtn.disabled = true;
-      if (await ads.showRewarded()) {
-        s.cash += cash * (REWARD_MULT - 1);
-        persist();
-        count(cash, cash * REWARD_MULT);
-        cash *= REWARD_MULT;
-        sfx.buy();
-        adBtn.remove();
-        this.paintTop();
-      } else adBtn.disabled = false;
+      if (!(await ads.showRewarded())) {
+        adBtn.disabled = false;
+        return;
+      }
+      const m = await this.spin();
+      s.cash += total * (m - 1);
+      persist();
+      count(total, total * m);
+      total *= m;
+      adBtn.remove();
+      window.setTimeout(() => coinsFromBox(16), 500);
     };
     wrap.querySelector<HTMLButtonElement>('[data-r=ok]')!.onclick = async () => {
       sfx.click();
       wrap.remove();
       await ads.maybeInterstitial();
-      if (r.finished) {
-        // Mundo nuevo: cohete nuevo desde cero.
-        s.level++;
-        s.upgrades = freshUpgrades();
-        s.best = 0;
+      if (clearedNow) {
+        // Mundo nuevo con misil nuevo; el anterior queda guardado para volver.
+        advanceWorld(s);
         persist();
         this.game.loadWorld();
+        music.setTheme(worldFor(s.level).kind);
       } else {
         this.game.toHangar();
       }
       this.showHangar();
     };
-    this.root.append(wrap);
     if (!r.finished) sfx.lose();
+  }
+
+  /** Ruleta del anuncio: devuelve el multiplicador que ha tocado. */
+  private spin(): Promise<number> {
+    return new Promise((resolve) => {
+      const n = WHEEL_SEGMENTS.length;
+      const step = 360 / n;
+      const stops = WHEEL_SEGMENTS.map((k, i) => `${WHEEL_COLORS[k]} ${i * step}deg ${(i + 1) * step}deg`).join(',');
+      const labels = WHEEL_SEGMENTS.map((k, i) => `<span style="transform:rotate(${i * step + step / 2}deg)"><b>×${AD_WHEEL[k].mult}</b></span>`).join('');
+      const wrap = h(`<div class="overlay top"><div class="panel glass wheelpanel">
+        <h2>${t.wheelTitle}</h2>
+        <div class="wheelbox"><div class="pointer"></div><div class="wheel" style="background:conic-gradient(${stops})">${labels}<div class="hub">${coinHtml()}</div></div></div>
+        <div class="wheelresult" data-w="res">&nbsp;</div>
+      </div></div>`);
+      this.root.append(wrap);
+      const wheel = wrap.querySelector<HTMLElement>('.wheel')!;
+      const sector = spinWheel(Math.random());
+      const options = WHEEL_SEGMENTS.map((k, i) => (k === sector ? i : -1)).filter((i) => i >= 0);
+      const seg = options[Math.floor(Math.random() * options.length)];
+      // La casilla elegida acaba bajo el puntero (arriba), con un pequeño desvío dentro de ella.
+      const target = 360 * 6 - (seg * step + step / 2) + (Math.random() - 0.5) * step * 0.6;
+      const anim = wheel.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${target}deg)` }], { duration: 4200, easing: 'cubic-bezier(.12,.6,.1,1)', fill: 'forwards' });
+      // Tic-tac que se va frenando con la ruleta.
+      const timers: number[] = [];
+      for (let at = 0, gap = 45; at < 4100; at += gap, gap *= 1.085) timers.push(window.setTimeout(() => sfx.tick(), at));
+      anim.onfinish = () => {
+        timers.forEach((id) => window.clearTimeout(id));
+        const m = AD_WHEEL[sector].mult;
+        const res = wrap.querySelector<HTMLElement>('[data-w=res]')!;
+        res.textContent = `×${m}`;
+        res.classList.add('show', `m${m}`);
+        sfx.win(sector);
+        window.setTimeout(() => {
+          wrap.remove();
+          resolve(m);
+        }, 1300);
+      };
+    });
   }
 
   // ---------- paneles ----------
 
   private modal(title: string, body: string) {
     const wrap = h(`<div class="overlay"><div class="panelwrap"><div class="panel glass">
-      <h2>${title}</h2>${body}</div><button class="icon glass close">✕</button></div></div>`);
+      <h2>${title}</h2>${body}</div><button class="icon glass close">${SVG.close}</button></div></div>`);
     wrap.querySelector<HTMLElement>('.close')!.onclick = () => {
       wrap.remove();
       this.paintHangar();
@@ -311,31 +484,33 @@ export class UI {
     const wm = worldMult(s.level);
     const free = Math.round(300 * wm);
     const wrap = this.modal(
-      `🛒 ${t.shop}`,
+      t.shop,
       `<div class="sect">${t.cashPacks}</div>
-       <div class="pack"><b>◆ ${fmt(free)}</b><button class="btn ok" data-p="free">▶ ${t.free} ${s.freeCashLeft}/${FREE_CASH_PER_DAY}</button></div>
-       <div class="shopgrid" style="margin-top:8px">${PACKS.map((p) => `<div class="pack"><b>◆ ${fmt(p.mult * wm)}</b><button class="btn" data-p="${p.id}">${p.price}</button></div>`).join('')}
-       <div class="pack"><b>🚫</b><button class="btn pink" data-p="noads" ${s.noAds ? 'disabled' : ''}>${s.noAds ? t.noAdsOn : '3,99 €'}</button></div></div>
+       <div class="pack wide">${ic('boost')}<b>${fmt(free)}</b><button class="btn ok" data-p="free">${ic('ad', 'mini')}${t.free} ${s.freeCashLeft}/${FREE_CASH_PER_DAY}</button></div>
+       <div class="shopgrid" style="margin-top:8px">${PACKS.map((p, i) => `<div class="pack">${ic(i === 0 ? 'coin' : i === 1 ? 'income' : 'shop')}<b>${fmt(p.mult * wm)}</b><button class="btn" data-p="${p.id}">${p.price}</button></div>`).join('')}
+       <div class="pack">${ic('noads')}<b class="plain">${t.noAds}</b><button class="btn pink" data-p="noads" ${s.noAds ? 'disabled' : ''}>${s.noAds ? t.noAdsOn : '3,99 €'}</button></div></div>
        <div class="note">${t.simulated}</div>`,
     );
-    const grant = (amount: number) => {
+    const grant = (amount: number, from: HTMLElement) => {
       s.cash += amount;
       persist();
       sfx.buy();
-      this.paintTop();
+      const b = from.getBoundingClientRect();
+      this.flyCoins(b.left + b.width / 2, b.top, 10);
     };
     const freeBtn = wrap.querySelector<HTMLButtonElement>('[data-p=free]')!;
     freeBtn.disabled = s.freeCashLeft <= 0;
     freeBtn.onclick = async () => {
       if (s.freeCashLeft <= 0 || !(await ads.showRewarded())) return;
       s.freeCashLeft--;
-      grant(free);
-      freeBtn.textContent = `▶ ${t.free} ${s.freeCashLeft}/${FREE_CASH_PER_DAY}`;
+      grant(free, freeBtn);
+      freeBtn.innerHTML = `${ic('ad', 'mini')}${t.free} ${s.freeCashLeft}/${FREE_CASH_PER_DAY}`;
       freeBtn.disabled = s.freeCashLeft <= 0;
     };
     for (const p of PACKS) {
-      wrap.querySelector<HTMLButtonElement>(`[data-p=${p.id}]`)!.onclick = async () => {
-        if (await purchases.buyCashPack(p.id)) grant(Math.round(p.mult * wm));
+      const btn = wrap.querySelector<HTMLButtonElement>(`[data-p=${p.id}]`)!;
+      btn.onclick = async () => {
+        if (await purchases.buyCashPack(p.id)) grant(Math.round(p.mult * wm), btn);
       };
     }
     wrap.querySelector<HTMLButtonElement>('[data-p=noads]')!.onclick = async (e) => {
@@ -350,8 +525,9 @@ export class UI {
   private openNoAds() {
     const s = load();
     const wrap = this.modal(
-      `🚫 ${t.noAds}`,
-      `<div class="note" style="font-size:12px">${t.noAdsDesc}</div>
+      t.noAds,
+      `<div class="bigicon">${ic('noads')}</div>
+       <div class="note" style="font-size:12px">${t.noAdsDesc}</div>
        <button class="btn pink" data-p="buy" ${s.noAds ? 'disabled' : ''}>${s.noAds ? t.noAdsOn : '3,99 €'}</button>
        <div class="note">${t.simulated}</div>`,
     );
@@ -369,9 +545,10 @@ export class UI {
     if (s.crateAt > Date.now()) return;
     const amount = crateCash(s.level);
     const wrap = this.modal(
-      `📦 ${t.crateTitle}`,
-      `<div class="totalbox"><small>${t.total}</small><b>◆ ${fmt(amount)}</b></div>
-       <button class="btn ok" data-p="x2">▶ ${t.watch}  ×2</button>
+      t.crateTitle,
+      `<div class="bigicon">${ic('crate')}</div>
+       <div class="totalbox"><small>${t.total}</small><b>${coinHtml()}${fmt(amount)}</b></div>
+       <button class="btn ok" data-p="x2">${ic('ad', 'mini')}${t.watch}  ×2</button>
        <button class="btn ghost" data-p="claim">${t.claim}</button>`,
     );
     const claim = (mult: number) => {
@@ -379,8 +556,11 @@ export class UI {
       s.crateAt = Date.now() + CRATE_COOLDOWN_MS;
       persist();
       sfx.buy();
+      const b = wrap.querySelector('.totalbox')!.getBoundingClientRect();
       wrap.remove();
+      this.els.crate.innerHTML = '';
       this.paintHangar();
+      this.flyCoins(b.left + b.width / 2, b.top + b.height / 2, 12);
     };
     wrap.querySelector<HTMLButtonElement>('[data-p=claim]')!.onclick = () => claim(1);
     wrap.querySelector<HTMLButtonElement>('[data-p=x2]')!.onclick = async () => {

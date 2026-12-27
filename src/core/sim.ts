@@ -3,25 +3,31 @@ import { flightCash, UPGRADE_IDS, upgradeCost, MAX_LEVEL, type Upgrades } from '
 import { Flight } from './flight';
 import { specFor } from './physics';
 
-/** Vuelo simulado de un jugador sencillo: mantiene el motor y no gira (ignora anillos y objetivos). */
-export function simulateFlight(level: number, up: Upgrades) {
-  const f = new Flight(specFor(up.engine, up.fuel, level, up.glide), generateCourse(level));
+/**
+ * Vuelo simulado de un jugador sencillo: mantiene el motor, no gira y solo cuida la altura.
+ * `destroyed` acumula los objetivos destruidos, que no reaparecen.
+ */
+export function simulateFlight(level: number, up: Upgrades, destroyed: number[] = []) {
+  const f = new Flight(specFor(up.engine, up.fuel, level), generateCourse(level), destroyed);
   let t = 0;
   while (!f.over && t < 600) {
-    f.step({ thrust: true, steer: 0 }, 1 / 60);
+    const pitch = Math.max(-1, Math.min(1, (55 - f.state.y - f.state.vy * 1.2) / 30));
+    f.step({ thrust: true, steer: 0, pitch }, 1 / 60);
     t += 1 / 60;
   }
+  destroyed.push(...f.destroyedNow);
   return { distance: f.distance, finished: f.finished, time: t, targets: f.targetValue };
 }
 
 /** Juega un mundo desde cero comprando siempre la mejora más barata. */
 export function simulateLevel(level: number, maxFlights = 400) {
-  const up: Upgrades = { engine: 0, fuel: 0, glide: 0, income: 0 };
+  const up: Upgrades = { engine: 0, fuel: 0, income: 0 };
+  const destroyed: number[] = [];
   let cash = 0;
   let flights = 0;
   let seconds = 0;
   for (; flights < maxFlights; ) {
-    const r = simulateFlight(level, up);
+    const r = simulateFlight(level, up, destroyed);
     flights++;
     seconds += r.time;
     if (r.finished) return { flights, seconds, upgrades: up, finished: true };

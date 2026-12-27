@@ -6,6 +6,12 @@ export interface SaveData {
   level: number;
   upgrades: Upgrades;
   best: number;
+  /** Objetivos ya destruidos en el mundo actual (no reaparecen). */
+  destroyed: number[];
+  /** Mundo más alto desbloqueado. */
+  maxLevel: number;
+  /** Estado guardado de los otros mundos, para poder volver a ellos con su misil. */
+  archive: Record<string, WorldState>;
   muted: boolean;
   noAds: boolean;
   runs: number;
@@ -18,11 +24,17 @@ export interface SaveData {
   freeCashLeft: number;
 }
 
+export interface WorldState {
+  upgrades: Upgrades;
+  best: number;
+  destroyed: number[];
+}
+
 const KEY = 'pulsar-rush-save-v2';
 export const FREE_CASH_PER_DAY = 3;
 
 export function freshUpgrades(): Upgrades {
-  return { engine: 0, fuel: 0, glide: 0, income: 0 };
+  return { engine: 0, fuel: 0, income: 0 };
 }
 
 export function defaultSave(): SaveData {
@@ -31,6 +43,9 @@ export function defaultSave(): SaveData {
     level: 1,
     upgrades: freshUpgrades(),
     best: 0,
+    destroyed: [],
+    maxLevel: 1,
+    archive: {},
     muted: false,
     noAds: false,
     runs: 0,
@@ -46,10 +61,33 @@ export function parseSave(raw: string | null): SaveData {
   if (!raw) return d;
   try {
     const p = JSON.parse(raw);
-    return { ...d, ...p, upgrades: { ...d.upgrades, ...(p.upgrades ?? {}) } };
+    const up = p.upgrades ?? {};
+    const s: SaveData = { ...d, ...p, upgrades: { engine: up.engine ?? 0, fuel: up.fuel ?? 0, income: up.income ?? 0 } };
+    s.maxLevel = Math.max(s.maxLevel, s.level);
+    if (!Array.isArray(s.destroyed)) s.destroyed = [];
+    if (!s.archive || typeof s.archive !== 'object') s.archive = {};
+    return s;
   } catch {
     return d;
   }
+}
+
+/** Cambia de mundo guardando el misil, el récord y los objetivos del actual. */
+export function switchWorld(s: SaveData, level: number): void {
+  if (level === s.level || level < 1 || level > s.maxLevel) return;
+  s.archive[s.level] = { upgrades: s.upgrades, best: s.best, destroyed: s.destroyed };
+  const w = s.archive[level];
+  s.upgrades = w ? { ...freshUpgrades(), ...w.upgrades } : freshUpgrades();
+  s.best = w?.best ?? 0;
+  s.destroyed = w?.destroyed ?? [];
+  delete s.archive[level];
+  s.level = level;
+}
+
+/** Desbloquea el mundo siguiente al actual y entra en él con un misil nuevo. */
+export function advanceWorld(s: SaveData): void {
+  s.maxLevel = Math.max(s.maxLevel, s.level + 1);
+  switchWorld(s, s.level + 1);
 }
 
 let cache: SaveData | null = null;

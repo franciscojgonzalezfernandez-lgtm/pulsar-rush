@@ -123,6 +123,6 @@ export const TIER_NAMES = [
   { es: 'MK V', en: 'MK V' },
   { es: 'MK VI', en: 'MK VI' },
 ];
-export function tierFor(up: { engine: number; fuel: number; glide: number }): number {
-  return Math.min(TIER_NAMES.length - 1, Math.floor((up.engine + up.fuel + up.glide) / 9));
+export function tierFor(up: { engine: number; fuel: number }): number {
+  return Math.min(TIER_NAMES.length - 1, Math.floor((up.engine + up.fuel) / 6));
 }

@@ -11,10 +11,11 @@ Leyenda: ✅ hecho · 🔜 siguiente · ⏳ pendiente · 👤 requiere al dueño
 - ✅ Reescritura en three.js: lanzar, propulsar manteniendo pulsado, girar deslizando, planear
 - ✅ Mundos realistas por temática (tierra, mar, órbita; 6 paletas) con misil propio y meta a 5.000 m (+500 por mundo)
 - ✅ 17 tipos de objetivo destruible con explosión y premio; obstáculos y bidones de combustible
-- ✅ Mejoras motor / combustible / planeo / beneficio; 6 evoluciones del misil; reinicio por mundo
+- ✅ Mejoras cohete / combustible / beneficio; 6 evoluciones del misil; reinicio por mundo
 - ✅ Recompensa de vuelo con ×3 por anuncio, ×2 durante 3 vuelos, tienda, cápsula cada 2 h, sin anuncios, intersticial cada 3 vuelos (todo simulado)
-- ✅ Equilibrio medido con simulador: cada mundo se supera en 17–27 vuelos
+- ✅ Equilibrio medido con simulador: cada mundo se supera en 13–45 vuelos
 - ✅ Verificado con un bot en navegador (tierra, mar y órbita) sin errores
+- ✅ Tanda R9–R22 (`docs/REQUIREMENTS.md`): inclinación, espacio aéreo, texturas y reflejos, ruleta, iconos 3D, cobro al instante, objetivos permanentes, restos y explosiones, línea de récord, volver a mundos, banda sonora orquestal y efectos realistas
 - ⏳ Prueba del dueño en teléfono real y ajustes de control y dificultad 👤
 - ⏳ Rendimiento en gama baja (objetivo 60 fps)
 - ⏳ Más temáticas (ártico naval, ciudad, luna) y objetivos móviles
@@ -51,4 +52,5 @@ Leyenda: ✅ hecho · 🔜 siguiente · ⏳ pendiente · 👤 requiere al dueño
 
 ## No verificado todavía
 - El APK de pruebas se compila en la CI, pero no se ha instalado en ningún dispositivo.
+- La música y los efectos nuevos no los ha escuchado nadie todavía (se generan por código).
 - No se ha probado en ningún teléfono real ni se ha compilado iOS.

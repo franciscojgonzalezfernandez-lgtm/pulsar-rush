@@ -14,13 +14,14 @@ export interface RocketSpec {
 }
 
 /** Cada mundo estrena un cohete base algo mejor; las mejoras se compran desde cero. */
-export function specFor(engineLvl: number, fuelLvl: number, level = 1, glideLvl = 0): RocketSpec {
+export function specFor(engineLvl: number, fuelLvl: number, level = 1): RocketSpec {
   const w = Math.min(level - 1, 12);
   return {
-    thrust: 16 + 1.2 * w + 1.5 * engineLvl,
-    burnTime: 2.6 + 0.35 * w + 0.36 * fuelLvl,
-    launchSpeed: 26 + 1.2 * w + 1.4 * engineLvl,
-    glide: 1 + 0.045 * glideLvl,
+    thrust: 16 + 1.8 * w + 0.95 * engineLvl,
+    burnTime: 2.8 + 0.6 * w + 0.27 * fuelLvl,
+    launchSpeed: 26 + 1.2 * w + 0.8 * engineLvl,
+    // Mejorar el cohete mejora también su planeo.
+    glide: 1 + 0.03 * engineLvl,
   };
 }
 
@@ -44,6 +45,8 @@ export interface FlightInput {
   thrust: boolean;
   /** -1 (izquierda) .. 1 (derecha) */
   steer: number;
+  /** -1 (morro abajo) .. 1 (morro arriba). Por defecto 0. */
+  pitch?: number;
 }
 
 export const G = 9.8;
@@ -53,9 +56,12 @@ export const LANE_HALF_WIDTH = 85;
 const DRAG = 0.0008;
 const LIFT = 0.0017;
 const MAX_LIFT = 0.88;
-const CLIMB_PITCH = 0.3;
-const CEILING_START = 45;
-const CEILING_END = 120;
+/** Inclinación con motor: neutra y cuánto la cambia el dedo. */
+const CLIMB_PITCH = 0.2;
+const PITCH_RANGE = 0.42;
+/** Por encima de esta altura se sale del espacio aéreo. */
+export const AIRSPACE_CEILING = 140;
+export const AIRSPACE_GRACE = 4;
 const TURN_RATE = 1.1;
 const MAX_YAW = 0.7;
 const MAX_BOUNCES = 3;
@@ -101,9 +107,8 @@ export function step(s: FlightState, spec: RocketSpec, input: FlightInput, dt: n
 
   // Cabeceo: con motor sube el morro; sin motor sigue a la trayectoria.
   const pathPitch = Math.atan2(s.vy, Math.max(0.01, hs));
-  // Techo suave: cuanto más alto, menos sube el morro, para volar dentro del recorrido.
-  const ceil = Math.max(0, Math.min(1, (s.y - CEILING_START) / (CEILING_END - CEILING_START)));
-  const targetPitch = thrusting ? CLIMB_PITCH * (1 - 1.25 * ceil * ceil * (3 - 2 * ceil)) : pathPitch;
+  const pin = Math.max(-1, Math.min(1, input.pitch ?? 0));
+  const targetPitch = thrusting ? CLIMB_PITCH + pin * PITCH_RANGE : pathPitch + pin * 0.18;
   s.pitch += (targetPitch - s.pitch) * Math.min(1, (thrusting ? 4 : 6) * dt);
 
   let ax = 0;
@@ -118,6 +123,13 @@ export function step(s: FlightState, spec: RocketSpec, input: FlightInput, dt: n
   }
   // Sustentación: a más velocidad, más planea.
   ay += Math.min(Math.min(0.975, MAX_LIFT + (spec.glide - 1) * 0.04) * G, LIFT * spec.glide * hs * hs);
+  // Planeando, el dedo cambia sustentación por velocidad (subir frena, picar acelera).
+  if (!thrusting && pin !== 0) {
+    const k = Math.min(0.45 * G, 0.0016 * hs * hs) * pin;
+    ay += k;
+    az -= Math.abs(k) * 0.35 * Math.sign(pin) * Math.cos(s.yaw);
+    ax -= Math.abs(k) * 0.35 * Math.sign(pin) * Math.sin(s.yaw);
+  }
   // Resistencia del aire.
   const sp = speedOf(s);
   const drag = DRAG / Math.sqrt(spec.glide);

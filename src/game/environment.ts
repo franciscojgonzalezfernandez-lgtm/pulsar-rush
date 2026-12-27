@@ -3,6 +3,7 @@ import { TARGET_SCALE, type Course } from '../core/course';
 import { makeRng } from '../core/rng';
 import type { World } from '../core/worlds';
 import { buildModel } from './models';
+import { blobShadowTex, concreteTex, panelTex, rockTex } from './textures';
 
 const NOISE = /* glsl */ `
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -74,6 +75,12 @@ varying vec3 vWorld;
 uniform vec3 uA, uB, uFog, uSun, uHorizon, uZenith, uSunDir;
 uniform float uTime, uKind, uFogDensity;
 ${NOISE}
+float landH(vec2 p, float near, float mid) {
+  float h = fbm(p * 0.012) * 9.0;
+  h += sin(p.x * 0.35 + p.y * 0.12 + fbm(p * 0.02) * 9.0) * 0.5 * mid;
+  h += (noise(p * 0.9) * 0.5 + noise(p * 2.7) * 0.2) * near;
+  return h;
+}
 void main() {
   vec3 toCam = cameraPosition - vWorld;
   float dist = length(toCam);
@@ -81,18 +88,29 @@ void main() {
   vec2 p = vWorld.xz;
   vec3 col;
   if (uKind < 0.5) {
-    // TIERRA: manchas grandes, dunas y grano fino, con sombreado según el sol.
+    // TIERRA: relieve en tres escalas (dunas, ondas de arena y grano) iluminado por el sol.
+    float near = exp(-dist * 0.004);
+    float mid = exp(-dist * 0.0012);
     float big = fbm(p * 0.0022);
-    float e = 6.0;
-    float hC = fbm(p * 0.012);
-    float hX = fbm((p + vec2(e, 0.0)) * 0.012);
-    float hZ = fbm((p + vec2(0.0, e)) * 0.012);
-    vec3 n = normalize(vec3((hC - hX) * 9.0, 1.0, (hC - hZ) * 9.0));
-    float diff = clamp(dot(n, uSunDir) * 0.75 + 0.45, 0.0, 1.3);
+    float e = 1.5;
+    float hC = landH(p, near, mid);
+    float hX = landH(p + vec2(e, 0.0), near, mid);
+    float hZ = landH(p + vec2(0.0, e), near, mid);
+    vec3 n = normalize(vec3((hC - hX) / e, 1.0, (hC - hZ) / e));
+    float diff = clamp(dot(n, uSunDir), 0.0, 1.0);
     col = mix(uB, uA, smoothstep(0.3, 0.7, big));
-    col *= 0.9 + 0.2 * noise(p * 0.35);
-    col *= diff;
-    // Pistas y caminos tenues
+    // Vetas de otro tono y zonas pedregosas
+    col = mix(col, uB * 0.8, smoothstep(0.55, 0.75, fbm(p * 0.02 + 11.0)) * 0.5);
+    float stones = smoothstep(0.86, 0.93, noise(p * 0.9)) * near;
+    col = mix(col, uB * 0.45, stones);
+    col *= 0.92 + 0.16 * noise(p * 2.7) * near;
+    // Grietas de terreno seco
+    float crack = smoothstep(0.035, 0.0, abs(noise(p * 0.11) - 0.5)) * smoothstep(0.5, 0.7, fbm(p * 0.006 + 5.0));
+    col *= 1.0 - 0.45 * crack * mid;
+    col *= 0.38 + 0.95 * diff;
+    // Oclusión en las hondonadas y luz del cielo
+    col *= 0.8 + 0.4 * smoothstep(0.2, 0.8, fbm(p * 0.012));
+    col += uZenith * 0.05;
     float road = smoothstep(0.012, 0.0, abs(fbm(p * 0.0011 + 40.0) - 0.5));
     col = mix(col, col * 0.72, road * 0.6);
   } else if (uKind < 1.5) {
@@ -143,11 +161,16 @@ export class Environment {
   private sky: THREE.Mesh;
   private ground: THREE.Mesh;
   private uniforms: Record<string, THREE.IUniform>;
+  private envMap: THREE.Texture;
+  private shadows = new Map<number, THREE.Mesh>();
+  private record = new THREE.Group();
 
   constructor(
     private scene: THREE.Scene,
     readonly world: World,
     course: Course,
+    renderer: THREE.WebGLRenderer,
+    destroyed: ReadonlySet<number> = new Set(),
   ) {
     const c = (hex: number) => new THREE.Color(hex);
     const kind = world.kind === 'land' ? 0 : world.kind === 'sea' ? 1 : 2;
@@ -190,12 +213,38 @@ export class Environment {
     sun.position.copy(this.sunDir).multiplyScalar(200);
     this.group.add(hemi, sun, sun.target);
 
+    // Reflejos: el propio cielo sirve de mapa de entorno para los materiales.
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const skyScene = new THREE.Scene();
+    const skyCopy = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), this.sky.material);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(world.groundA).multiplyScalar(0.6) }));
+    floor.position.y = -2;
+    skyScene.add(skyCopy, floor);
+    this.envMap = pmrem.fromScene(skyScene, 0, 1, 200).texture;
+    scene.environment = this.envMap;
+    scene.environmentIntensity = world.kind === 'space' ? 0.5 : 0.75;
+    pmrem.dispose();
+    skyCopy.geometry.dispose();
+
     this.buildRelief(course);
+    if (world.kind === 'land') this.buildScatter(course);
     this.buildPad();
     this.buildFinish(course.finish);
     const markGeo = new THREE.ConeGeometry(1.6, 3.4, 4);
     const markMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+    const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const shadowMat = new THREE.MeshBasicMaterial({ map: blobShadowTex(), transparent: true, depthWrite: false, opacity: 0.8, fog: false });
     for (const it of course.items) {
+      if (destroyed.has(it.id)) continue;
+      if (it.h > 0 && world.kind !== 'space') {
+        const sh = new THREE.Mesh(shadowGeo, shadowMat);
+        const size = it.r * (it.kind === 'obstacle' ? 3.4 : 3);
+        sh.scale.set(size, 1, size);
+        sh.position.set(it.x - this.sunDir.x * it.r * 0.5, 0.25, it.z - this.sunDir.z * it.r * 0.5);
+        sh.renderOrder = -5;
+        this.group.add(sh);
+        this.shadows.set(it.id, sh);
+      }
       const m = buildModel(it.model, it.r, it.h, world.rock, world.rockTop, it.id * 3.7);
       m.group.position.set(it.x, it.y, it.z);
       m.group.rotation.y = it.rot;
@@ -219,25 +268,44 @@ export class Environment {
     const rng = makeRng(course.level * 31 + 5);
     const space = w.kind === 'space';
     const count = Math.floor((course.finish + 1600) / (w.kind === 'land' ? 26 : space ? 60 : 70));
-    const geo = space ? new THREE.IcosahedronGeometry(1, 1) : new THREE.CylinderGeometry(w.kind === 'land' ? 0.35 : 0.12, 1, 1, 7, 3);
+    const geo = space ? new THREE.IcosahedronGeometry(1, 3) : new THREE.CylinderGeometry(w.kind === 'land' ? 0.3 : 0.1, 1, 1, 28, 10);
     if (!space) geo.translate(0, 0.5, 0);
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
     const base = new THREE.Color(w.rock);
     const top = new THREE.Color(w.rockTop);
     const tmp = new THREE.Color();
+    const nz = (x: number, y: number, z: number) => {
+      const v = Math.sin(x * 5.1 + y * 3.3) * Math.cos(z * 4.7 - y * 2.1) + 0.5 * Math.sin(x * 11.3 + z * 9.1 + y * 7.7);
+      return v / 1.5;
+    };
     for (let i = 0; i < pos.count; i++) {
-      const n = Math.sin(i * 91.7) * 0.5 + 0.5;
-      if (!space && pos.getY(i) > 0.05 && pos.getY(i) < 0.95) {
-        pos.setX(i, pos.getX(i) * (0.85 + n * 0.3));
-        pos.setZ(i, pos.getZ(i) * (0.85 + (1 - n) * 0.3));
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const n = nz(x, y, z);
+      if (space) {
+        const k = 1 + n * 0.22;
+        pos.setXYZ(i, x * k, y * k, z * k);
+        tmp.copy(base).lerp(top, 0.5 + n * 0.5);
+      } else {
+        // Laderas con barrancos y repisas; la base no se mueve para que apoye en el suelo.
+        const k = 1 + n * 0.22 * Math.min(1, y * 4);
+        const ledge = y > 0.02 && y < 0.98 ? Math.sin(y * 19 + n * 2) * 0.012 : 0;
+        pos.setXYZ(i, x * k, y + ledge + (y > 0.9 ? n * 0.06 : 0), z * k);
+        const strata = 0.5 + 0.5 * Math.sin(y * 34 + n * 3);
+        tmp.copy(base).multiplyScalar(0.8 + 0.3 * strata).lerp(top, Math.pow(Math.max(0, Math.min(1, y + n * 0.15)), 1.8));
       }
-      tmp.copy(base).lerp(top, space ? n * 0.5 : Math.pow(Math.max(0, pos.getY(i)), 1.6));
       colors.set([tmp.r, tmp.g, tmp.b], i * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }), count);
+    const rt = rockTex();
+    const map = rt.map.clone();
+    const bump = rt.bump.clone();
+    map.repeat.set(space ? 3 : 6, space ? 2 : 3);
+    bump.repeat.copy(map.repeat);
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, map, bumpMap: bump, bumpScale: 4 }), count);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
@@ -268,8 +336,10 @@ export class Environment {
   private buildPad() {
     const w = this.world;
     const g = new THREE.Group();
-    const metal = new THREE.MeshStandardMaterial({ color: w.kind === 'sea' ? 0x59616b : w.kind === 'space' ? 0xbfc4cc : 0x6b6558, roughness: 0.6, metalness: 0.5, flatShading: true });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x25282d, roughness: 0.6, metalness: 0.5, flatShading: true });
+    const ct = w.kind === 'land' ? concreteTex() : panelTex();
+    const pt = panelTex();
+    const metal = new THREE.MeshStandardMaterial({ color: w.kind === 'sea' ? 0x7a838e : w.kind === 'space' ? 0xc9ced6 : 0x9a9488, roughness: 0.85, metalness: w.kind === 'land' ? 0.05 : 0.55, map: ct.map, bumpMap: ct.bump, bumpScale: 1.5 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x3a3e45, roughness: 0.7, metalness: 0.6, map: pt.map, bumpMap: pt.bump, bumpScale: 1.2 });
     const stripe = new THREE.MeshStandardMaterial({ color: 0xe8c23a, roughness: 0.7, flatShading: true });
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0) => {
       const o = new THREE.Mesh(geo, mat);
@@ -321,14 +391,101 @@ export class Environment {
     banner.position.y = 104;
     const veil = new THREE.Mesh(new THREE.PlaneGeometry(192, 100), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
     veil.position.y = 50;
-    g.add(banner, veil);
+    // Franja a cuadros sobre la superficie y haz de luz en la meta
+    const stripTex = tex.clone();
+    stripTex.wrapS = THREE.RepeatWrapping;
+    stripTex.repeat.set(2, 1);
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(192, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: stripTex, fog: false }));
+    strip.position.y = 0.4;
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(192, 100), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    glow.position.y = 50;
+    g.add(banner, veil, strip, glow);
     g.position.z = z;
     this.group.add(g);
+  }
+
+  /** Rocas y matojos repartidos por el suelo para dar escala y sensación de velocidad. */
+  private buildScatter(course: Course) {
+    const rng = makeRng(course.level * 77 + 1);
+    const count = Math.floor(course.finish / 9);
+    const rt = rockTex();
+    const mesh = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(1, 1),
+      new THREE.MeshStandardMaterial({ color: new THREE.Color(this.world.rock).lerp(new THREE.Color(this.world.groundB), 0.5), roughness: 1, flatShading: true, map: rt.map, bumpMap: rt.bump, bumpScale: 2 }),
+      count,
+    );
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    for (let i = 0; i < count; i++) {
+      const s = rng.chance(0.12) ? rng.range(2.5, 5) : rng.range(0.5, 1.8);
+      e.set(rng.range(0, 3), rng.range(0, 3), rng.range(0, 3));
+      q.setFromEuler(e);
+      m.compose(new THREE.Vector3(rng.range(-210, 210), s * 0.15, rng.range(-150, course.finish + 300)), q, new THREE.Vector3(s, s * 0.6, s * rng.range(0.7, 1.3)));
+      mesh.setMatrixAt(i, m);
+    }
+    mesh.frustumCulled = false;
+    this.group.add(mesh);
+  }
+
+  /** Línea verde en el punto del récord anterior (0 la oculta). */
+  setRecord(z: number, finish: number, label = 'RECORD') {
+    this.record.clear();
+    if (z < 60 || z >= finish - 30) return;
+    const green = new THREE.MeshBasicMaterial({ color: 0x1fe85a, fog: false });
+    const soft = new THREE.MeshBasicMaterial({ color: 0x1fe85a, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, fog: false });
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(192, 16).rotateX(-Math.PI / 2), green);
+    strip.position.y = 0.6;
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(192, 64), soft);
+    wall.position.y = 32;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(198, 4, 4), green);
+    bar.position.y = 66;
+    // Cartel con la marca a batir
+    const cv = document.createElement('canvas');
+    cv.width = 512;
+    cv.height = 96;
+    const ctx = cv.getContext('2d')!;
+    ctx.fillStyle = '#0b3d1c';
+    ctx.fillRect(0, 0, 512, 96);
+    ctx.strokeStyle = '#1fe85a';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, 504, 88);
+    ctx.fillStyle = '#5dff8f';
+    ctx.font = 'bold 58px Orbitron, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${label} ${Math.round(z)} m`, 256, 52);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(96, 18), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide, fog: false }));
+    sign.position.y = 79;
+    sign.rotation.y = Math.PI;
+    this.record.add(strip, wall, bar, sign);
+    for (const s of [-1, 1]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 68, 10), green);
+      pole.position.set(s * 97, 34, 0);
+      this.record.add(pole);
+    }
+    this.record.position.z = z;
+    this.group.add(this.record);
   }
 
   hide(id: number) {
     const v = this.items.get(id);
     if (v) v.mesh.visible = false;
+  }
+
+  /** Entrega el modelo de un objetivo destruido para convertirlo en restos; ya no vuelve. */
+  take(id: number): THREE.Object3D | null {
+    const v = this.items.get(id);
+    if (!v) return null;
+    this.items.delete(id);
+    const sh = this.shadows.get(id);
+    if (sh) this.group.remove(sh);
+    return v.mesh;
+  }
+
+  /** Vuelve a mostrar lo recogido en el vuelo anterior (bidones). */
+  restore() {
+    for (const v of this.items.values()) v.mesh.visible = true;
   }
 
   update(time: number, dt: number, focus: THREE.Vector3) {
@@ -345,6 +502,7 @@ export class Environment {
 
   dispose() {
     this.scene.remove(this.group);
+    this.envMap.dispose();
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh && !(m.geometry as THREE.BufferGeometry & { shared?: boolean }).shared) m.geometry?.dispose?.();

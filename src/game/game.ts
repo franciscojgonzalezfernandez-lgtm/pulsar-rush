@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import { generateCourse, type Course } from '../core/course';
-import { BOOST_MULT, flightCash, fmt, TARGET_CASH, incomeMult, worldMult } from '../core/economy';
+import { BOOST_MULT, flightCash, targetCash } from '../core/economy';
 import { Flight, type FlightEvent } from '../core/flight';
 import { LAUNCH_ANGLE, LAUNCH_HEIGHT, specFor, speedOf } from '../core/physics';
+import { t } from '../core/i18n';
 import { load, persist } from '../core/save';
 import { tierFor, worldFor } from '../core/worlds';
 import { engineSound, sfx } from '../services/audio';
 import { haptics } from '../services/haptics';
+import { Debris } from './debris';
 import { Effects } from './effects';
+import { blobShadowTex } from './textures';
 import { Environment } from './environment';
 import { Rocket } from './rocket';
 import { Stage } from './stage';
@@ -19,6 +22,8 @@ export interface HudData {
   altitude: number;
   finish: number;
   best: number;
+  /** Segundos para volver al espacio aéreo, o null si se está dentro. */
+  airspace: number | null;
 }
 
 export interface FlightSummary {
@@ -28,13 +33,21 @@ export interface FlightSummary {
   finished: boolean;
   record: boolean;
   boosted: boolean;
+  /** Dinero por distancia (y meta), que se cobra al terminar. */
   cash: number;
+  /** Dinero ya cobrado por objetivos durante el vuelo. */
+  targetCash: number;
+  /** Vuelo en un mundo ya superado. */
+  replay: boolean;
+  lost: boolean;
 }
 
 export interface GameHooks {
   onHud(d: HudData): void;
   onToast(text: string, tone: 'good' | 'bad' | 'cash'): void;
   onLaunch(): void;
+  /** Dinero cobrado en pleno vuelo, con la posición en pantalla de donde sale. */
+  onCash(amount: number, x: number, y: number): void;
   onEnd(s: FlightSummary): void;
 }
 
@@ -58,6 +71,14 @@ export class Game {
   private anchorX = 0;
   private keys = new Set<string>();
   private smoke: Effects;
+  private debris!: Debris;
+  private shadow!: THREE.Mesh;
+  private flash: THREE.PointLight;
+  private fires: { p: THREE.Vector3; life: number; size: number }[] = [];
+  private pitchIn = 0;
+  private anchorY = 0;
+  private bankedTargets = 0;
+  private lost = false;
   private roll = 0;
   private shake = 0;
   private endTimer = 0;
@@ -77,6 +98,14 @@ export class Game {
     this.stage = new Stage(canvas);
     this.effects = new Effects(this.stage.scene);
     this.smoke = new Effects(this.stage.scene, false);
+    this.flash = new THREE.PointLight(0xffb060, 0, 400, 1.4);
+    this.stage.scene.add(this.flash);
+    this.shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: blobShadowTex(), transparent: true, depthWrite: false, fog: false }),
+    );
+    this.shadow.renderOrder = -3;
+    this.stage.scene.add(this.shadow);
     this.loadWorld();
     this.bindInput(canvas);
     requestAnimationFrame((t) => this.frame(t));
@@ -88,7 +117,11 @@ export class Game {
     const save = load();
     this.env?.dispose();
     this.course = generateCourse(save.level);
-    this.env = new Environment(this.stage.scene, worldFor(save.level), this.course);
+    const w = worldFor(save.level);
+    this.env = new Environment(this.stage.scene, w, this.course, this.stage.renderer, new Set(save.destroyed));
+    this.debris?.clear();
+    this.debris = new Debris(this.stage.scene, this.smoke, w.kind);
+    this.shadow.visible = w.kind !== 'space';
     this.refreshRocket();
     this.toHangar();
   }
@@ -122,7 +155,9 @@ export class Game {
     this.flight = null;
     this.pressing = false;
     this.rocket.group.visible = true;
-    for (const v of this.env.items.values()) v.mesh.visible = true;
+    this.env.restore();
+    this.env.setRecord(load().best, this.course.finish, t.recordMark);
+    this.fires.length = 0;
     this.poseOnPad();
     engineSound(0);
   }
@@ -134,7 +169,9 @@ export class Game {
       if (this.paused) return;
       canvas.setPointerCapture(e.pointerId);
       this.anchorX = e.clientX;
+      this.anchorY = e.clientY;
       this.steer = 0;
+      this.pitchIn = 0;
       this.pressing = true;
       if (this.mode === 'hangar') this.launch();
     });
@@ -142,10 +179,14 @@ export class Game {
       if (!this.pressing) return;
       const range = Math.max(60, canvas.clientWidth * 0.2);
       this.steer = Math.max(-1, Math.min(1, (e.clientX - this.anchorX) / range));
+      // Dedo hacia arriba = morro arriba.
+      const rangeY = Math.max(70, canvas.clientHeight * 0.14);
+      this.pitchIn = Math.max(-1, Math.min(1, (this.anchorY - e.clientY) / rangeY));
     });
     const up = () => {
       this.pressing = false;
       this.steer = 0;
+      this.pitchIn = 0;
     };
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
@@ -158,7 +199,9 @@ export class Game {
 
   launch() {
     const save = load();
-    this.flight = new Flight(specFor(save.upgrades.engine, save.upgrades.fuel, save.level, save.upgrades.glide), this.course);
+    this.flight = new Flight(specFor(save.upgrades.engine, save.upgrades.fuel, save.level), this.course, save.destroyed);
+    this.bankedTargets = 0;
+    this.lost = false;
     this.mode = 'flight';
     this.fuelWarned = false;
     this.recordShown = false;
@@ -167,7 +210,7 @@ export class Game {
     this.rocket.exhaust(this.tmp);
     this.effects.burst(this.tmp, this.col.set(FIRE), 60, 30, 2.6, 0.8);
     this.smoke.burst(this.tmp, this.col.set(0xd8d4cc), 50, 16, 5, 2.2, 4);
-    sfx.gateGood();
+    sfx.launch();
     haptics.medium();
     this.shake = 0.6;
   }
@@ -185,6 +228,8 @@ export class Game {
     this.updateCamera(dt);
     this.effects.update(dt);
     this.smoke.update(dt);
+    this.debris.update(dt);
+    this.updateFires(dt);
     this.env.update(this.time, dt, this.stage.camera.position);
     this.stage.render();
   }
@@ -196,7 +241,8 @@ export class Game {
     const steerScreen = keySteer || this.steer;
     const thrust = this.pressing || this.keys.has('Space');
     // En pantalla, la derecha es -X del mundo (la cámara mira hacia +Z).
-    const input = { thrust, steer: -steerScreen };
+    const keyPitch = (this.keys.has('ArrowUp') ? 1 : 0) - (this.keys.has('ArrowDown') ? 1 : 0);
+    const input = { thrust, steer: -steerScreen, pitch: keyPitch || this.pitchIn };
     // Dos subpasos para que los contactos sean estables a cualquier tasa de refresco.
     const events: FlightEvent[] = [...f.step(input, dt / 2), ...f.step(input, dt / 2)];
     const burning = thrust && s.fuel > 0;
@@ -235,9 +281,9 @@ export class Game {
     if (!this.recordShown && save.best > 50 && f.distance > save.best) {
       this.recordShown = true;
       this.hooks.onToast('newRecord', 'good');
-      sfx.buy();
+      sfx.win(0);
     }
-    this.hooks.onHud({ speed: speed * 3.6, fuel: s.fuel, distance: f.distance, altitude: s.y, finish: this.course.finish, best: save.best });
+    this.hooks.onHud({ speed: speed * 3.6, fuel: s.fuel, distance: f.distance, altitude: s.y, finish: this.course.finish, best: save.best, airspace: f.airspaceLeft });
 
     if (f.over) {
       this.mode = 'ended';
@@ -258,19 +304,29 @@ export class Game {
         this.effects.burst(at, this.col.set(0xffc94a), 40, 30, 2, 0.7);
         this.effects.wave(at, 0xffc94a, 18);
         this.hooks.onToast('ringFuel', 'good');
-        sfx.gateGood();
+        sfx.pickup();
         haptics.light();
         break;
       case 'target': {
-        this.env.hide(e.item.id);
-        at.set(e.item.x, e.item.h > 0 ? Math.min(s.y, e.item.h * 0.6) + 2 : e.item.y, e.item.z);
-        this.explode(at, e.item.r);
-        const cash = Math.round(TARGET_CASH * e.item.value * incomeMult(save.upgrades.income) * worldMult(save.level));
-        this.hooks.onToast(`+◆${fmt(cash)}`, 'cash');
-        sfx.breakBlock();
-        sfx.crash();
+        const it = e.item;
+        at.set(it.x, it.h > 0 ? Math.min(s.y, it.h * 0.6) + 2 : it.y, it.z);
+        const model = this.env.take(it.id);
+        this.explode(at, it.r, it.h > 0);
+        if (model) this.debris.shatter(model, at, this.tmp2.set(s.vx, 0, s.vz), 16 + it.r);
+        if (it.h > 0) this.debris.scorch(it.x, it.z, it.r);
+        // El premio se cobra al momento y el objetivo queda destruido para siempre.
+        const cash = targetCash(it.value, save.upgrades.income, save.level) * (save.boostRuns > 0 ? BOOST_MULT : 1);
+        save.cash += cash;
+        save.destroyed.push(it.id);
+        this.bankedTargets += cash;
+        persist();
+        const sp = this.tmp2.copy(at).project(this.stage.camera);
+        const cv = this.stage.canvas;
+        this.hooks.onCash(cash, ((sp.x + 1) / 2) * cv.clientWidth, ((1 - sp.y) / 2) * cv.clientHeight);
+        sfx.explosion(0.7 + it.r / 20);
+        
         haptics.medium();
-        this.shake = Math.max(this.shake, 0.6);
+        this.shake = Math.max(this.shake, 0.7);
         break;
       }
       case 'obstacle':
@@ -288,8 +344,24 @@ export class Game {
         break;
       case 'splash':
         this.splash(at.setY(0.5), 120, 34);
-        this.explode(at, 7);
-        sfx.crash();
+        this.explode(at, 7, true);
+        this.debris.scorch(s.x, s.z, 5);
+        sfx.explosion(0.8);
+        haptics.heavy();
+        this.shake = 1;
+        this.rocket.group.visible = false;
+        break;
+      case 'airspaceOut':
+        sfx.alarm();
+        haptics.medium();
+        break;
+      case 'airspaceBack':
+        break;
+      case 'airspaceLost':
+        this.lost = true;
+        this.explode(at, 8, false);
+        this.hooks.onToast('airspaceLost', 'bad');
+        sfx.explosion(1);
         haptics.heavy();
         this.shake = 1;
         this.rocket.group.visible = false;
@@ -300,7 +372,7 @@ export class Game {
           this.effects.burst(this.tmp2, this.col.set(i % 2 ? w.ui : w.ui2), 80, 50, 2.6, 1.6);
         }
         this.effects.wave(at, 0xffffff, 60, false, 1.2);
-        sfx.win();
+        sfx.win(3);
         haptics.heavy();
         break;
     }
@@ -311,13 +383,56 @@ export class Game {
     return w.kind === 'sea' ? 0xffffff : w.kind === 'land' ? w.groundA : 0xffb070;
   }
 
-  /** Explosión: destello y fuego (aditivo) más una columna de humo oscuro. */
-  private explode(p: THREE.Vector3, size: number) {
-    const k = Math.min(2.2, 0.6 + size / 9);
-    this.effects.burst(p, this.col.set(0xfff0c0).multiplyScalar(0.7), 14, 14 * k, 2.2 * k, 0.3);
-    this.effects.burst(p, this.col.set(FIRE).multiplyScalar(0.7), Math.round(70 * k), 38 * k, 1.3 * k, 0.7, 8);
-    this.smoke.burst(p, this.col.set(0x2a2725), Math.round(40 * k), 14 * k, 3.2 * k, 2.2, 14);
-    this.smoke.burst(p, this.col.set(0x6b655e), Math.round(30 * k), 30 * k, 1.4 * k, 1.4, 10);
+  /** Explosión: destello, bola de fuego que crece, chispas, onda y columna de humo que perdura. */
+  private explode(p: THREE.Vector3, size: number, ground: boolean) {
+    const k = Math.min(2.4, 0.7 + size / 10);
+    this.flash.position.copy(p).setY(p.y + 6);
+    this.flash.intensity = 9000 * k;
+    // Núcleo blanco y bola de fuego que se hincha
+    for (let i = 0; i < 14 * k; i++) {
+      this.tmp2.set((Math.random() - 0.5) * 16 * k, Math.random() * 14 * k, (Math.random() - 0.5) * 16 * k);
+      this.effects.emit(p, this.tmp2, this.col.set(i % 3 ? FIRE : 0xfff0c0).multiplyScalar(0.55), 2.2 * k, 0.45 + Math.random() * 0.35, 7 * k, 2.2);
+    }
+    // Chispas rápidas
+    this.effects.burst(p, this.col.set(0xffd27a), Math.round(46 * k), 70 * k, 0.5, 0.7, 14);
+    // Humo negro que sube y polvo que se abre a ras de suelo
+    for (let i = 0; i < 16 * k; i++) {
+      this.tmp2.set((Math.random() - 0.5) * 12 * k, 8 + Math.random() * 14 * k, (Math.random() - 0.5) * 12 * k);
+      this.smoke.emit(p, this.tmp2, this.col.set(i % 2 ? 0x1f1c1a : 0x3d3834), 3 * k, 1.8 + Math.random() * 1.4, 9 * k, 1.1);
+    }
+    if (ground) {
+      const dust = this.surfaceColor();
+      for (let i = 0; i < 22 * k; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = (18 + Math.random() * 22) * k;
+        this.tmp2.set(Math.cos(a) * sp, 1 + Math.random() * 4, Math.sin(a) * sp);
+        this.smoke.emit(this.tmp.copy(p).setY(1), this.tmp2, this.col.set(dust), 2 * k, 1 + Math.random() * 0.8, 6 * k, 2.4);
+      }
+      p.copy(this.tmp.copy(p));
+      this.effects.wave(this.tmp.copy(p).setY(0.6), 0xffe2b0, 16 * k, true, 0.45);
+    }
+    this.fires.push({ p: p.clone(), life: 2.6, size: k });
+  }
+
+  /** Focos que siguen ardiendo y humeando unos segundos tras cada explosión. */
+  private updateFires(dt: number) {
+    this.flash.intensity *= Math.max(0, 1 - dt * 7);
+    for (let i = this.fires.length - 1; i >= 0; i--) {
+      const f = this.fires[i];
+      f.life -= dt;
+      if (f.life <= 0) {
+        this.fires.splice(i, 1);
+        continue;
+      }
+      if (Math.random() < 0.7) {
+        this.tmp2.set((Math.random() - 0.5) * 3, 9 + Math.random() * 6, (Math.random() - 0.5) * 3);
+        this.smoke.emit(f.p, this.tmp2, this.col.set(0x2a2623), 2.2 * f.size, 1.6 + Math.random(), 6 * f.size, 0.5);
+      }
+      if (f.life > 1.2 && Math.random() < 0.6) {
+        this.tmp2.set((Math.random() - 0.5) * 4, 5 + Math.random() * 5, (Math.random() - 0.5) * 4);
+        this.effects.emit(f.p, this.tmp2, this.col.set(FIRE).multiplyScalar(0.5), 1.6 * f.size, 0.35 + Math.random() * 0.2, 1.5, 1);
+      }
+    }
   }
 
   private splash(p: THREE.Vector3, count: number, speed: number) {
@@ -351,14 +466,15 @@ export class Game {
     const save = load();
     const boosted = save.boostRuns > 0;
     const result = { level: save.level, distance: f.distance, targets: f.targets, finished: f.finished };
-    const cash = (boosted ? BOOST_MULT : 1) * flightCash({ ...result, targets: f.targetValue }, save.upgrades.income);
+    // Los objetivos ya se cobraron en vuelo: aquí solo la distancia (y la meta).
+    const cash = (boosted ? BOOST_MULT : 1) * flightCash({ ...result, targets: 0 }, save.upgrades.income);
     const record = f.distance > save.best;
     if (record) save.best = Math.round(f.distance);
     save.runs++;
     if (boosted) save.boostRuns--;
     save.cash += cash;
     persist();
-    this.hooks.onEnd({ ...result, record, boosted, cash });
+    this.hooks.onEnd({ ...result, record, boosted, cash, targetCash: this.bankedTargets, replay: save.level < save.maxLevel, lost: this.lost });
   }
 
   // ---------- cámara ----------
@@ -388,6 +504,13 @@ export class Game {
         this.camLook.lerp(this.tmp2.set(s.x, 2, s.z), Math.min(1, 3 * dt));
       }
     }
+    // Sombra del misil sobre la superficie: se difumina con la altura.
+    const rp = this.rocket.group.position;
+    const alt = Math.max(0, rp.y);
+    const ss = 7 + alt * 0.12;
+    this.shadow.scale.set(ss, 1, ss);
+    this.shadow.position.set(rp.x, 0.35, rp.z);
+    (this.shadow.material as THREE.MeshBasicMaterial).opacity = this.rocket.group.visible ? Math.max(0, 0.75 - alt / 130) : 0;
     cam.position.copy(this.camPos);
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt * 2.4);
@@ -403,6 +526,6 @@ export class Game {
 
   /** Solo para pruebas automáticas. */
   get debug() {
-    return { mode: this.mode, flight: this.flight, course: this.course, setInput: (p: boolean, st: number) => ((this.pressing = p), (this.steer = st)) };
+    return { mode: this.mode, flight: this.flight, course: this.course, setInput: (p: boolean, st: number, pitch = 0) => ((this.pressing = p), (this.steer = st), (this.pitchIn = pitch)) };
   }
 }

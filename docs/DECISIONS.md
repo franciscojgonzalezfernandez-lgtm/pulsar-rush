@@ -45,3 +45,17 @@ radares, antenas, barcos, submarinos, naves). Meta a 5.000 m, +500 m por mundo.
 
 ## 25. Todo procedural
 Modelos con primitivas y superficies por shader: cero archivos de arte, build de ~170 kB gzip.
+
+## 26. Tanda de requisitos R9–R22 (27-12-2026)
+Detalle en `docs/REQUIREMENTS.md`. Decisiones tomadas al implementarla:
+- **Inclinación**: el dedo arriba/abajo cambia el cabeceo (con motor) o cambia velocidad por altura (planeando).
+- **Espacio aéreo**: techo a 140 m y 4 s para volver; si no, el misil se pierde (el vuelo cuenta y paga la distancia).
+- **Ruleta**: 20 casillas repartidas 10/6/3/1 → ×2 50 %, ×3 30 %, ×6 15 %, ×10 5 % (valor medio ×3,3, parecido al ×3 fijo anterior). Multiplica el total del vuelo, objetivos incluidos.
+- **Dinero de objetivos**: se cobra y se guarda en el momento del impacto; al final del vuelo solo se cobra la distancia.
+- **Objetivos destruidos**: se guardan por mundo y no reaparecen. Efecto: el dinero por objetivos es finito en cada mundo; la distancia sigue pagando siempre.
+- **Volver a mundos superados**: flechas junto al nombre del mundo; cada mundo conserva su misil, récord y objetivos destruidos.
+- **Sin mejora de planeo**: quedan cohete, combustible y beneficio; el planeo sube con el nivel del cohete. El misil evoluciona cada 6 niveles sumados de cohete y combustible.
+- **Progresión más lenta**: cada nivel aporta alrededor de la mitad que antes; un mundo pide unos 13–45 vuelos según el simulador.
+- **Meta**: 5.000 m + 500 m por mundo, con tope en 8.000 m.
+- **Música y sonido**: tres temas orquestales originales sintetizados (marcha militar, épica naval, fanfarria espacial) y efectos basados en ruido filtrado. Se evoca el estilo del cine bélico y espacial sin copiar melodías con derechos. Si se quiere calidad de grabación real, habrá que licenciar pistas.
+- **Iconos**: modelos 3D renderizados a imagen al arrancar; ningún emoji en la interfaz.

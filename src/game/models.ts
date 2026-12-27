@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { camoTex, concreteTex, panelTex, rockTex } from './textures';
 
 /** Modelos de objetivos y obstáculos construidos con primitivas (diseño propio, estilo low-poly). */
 const mats = new Map<string, THREE.MeshStandardMaterial>();
@@ -6,7 +7,17 @@ function mat(color: number, rough = 0.75, metal = 0.15, emissive = 0): THREE.Mes
   const key = `${color}-${rough}-${metal}-${emissive}`;
   let m = mats.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, flatShading: true, emissive, emissiveIntensity: emissive ? 2 : 0 });
+    const camo = color === OLIVE || color === OLIVE_D;
+    const stone = color === 0x9a9488;
+    const t = emissive ? null : camo ? camoTex() : stone ? concreteTex() : panelTex();
+    m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, emissive, emissiveIntensity: emissive ? 2 : 0 });
+    if (t) {
+      m.map = t.map;
+      m.bumpMap = t.bump;
+      m.bumpScale = 1.2;
+      m.roughnessMap = t.bump;
+      m.roughness = Math.min(1, rough + 0.2);
+    }
     mats.set(key, m);
   }
   return m;
@@ -18,7 +29,7 @@ function box(g: THREE.Group, w: number, h: number, d: number, m: THREE.Material,
   g.add(o);
   return o;
 }
-function cyl(g: THREE.Group, rt: number, rb: number, h: number, m: THREE.Material, x = 0, y = 0, z = 0, seg = 10) {
+function cyl(g: THREE.Group, rt: number, rb: number, h: number, m: THREE.Material, x = 0, y = 0, z = 0, seg = 14) {
   const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m);
   o.position.set(x, y, z);
   g.add(o);
@@ -306,7 +317,7 @@ const builders: Record<string, () => Model> = {
 
 function lumpy(r: number, h: number, color: number, top: number, seed: number) {
   const tall = h > 0;
-  const geo = tall ? new THREE.CylinderGeometry(r * 0.45, r, h, 7, 4) : new THREE.IcosahedronGeometry(r, 1);
+  const geo = tall ? new THREE.CylinderGeometry(r * 0.45, r, h, 12, 6) : new THREE.IcosahedronGeometry(r, 2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const a = new THREE.Color(color);
@@ -324,7 +335,8 @@ function lumpy(r: number, h: number, color: number, top: number, seed: number) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 }));
+  const rt = rockTex();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: !tall, roughness: 0.95, map: rt.map, bumpMap: rt.bump, bumpScale: 3 }));
   if (tall) m.position.y = h / 2;
   return m;
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { panelTex } from './textures';
 
 /**
  * Cohete modelado por código. Cada evolución (tier) añade piezas: aletas mayores,
@@ -20,8 +21,9 @@ export class Rocket {
 
   private build(tier: number, hullColor: number, noseColor: number, bandColor: number) {
     const accent2 = 0xff8a2b;
-    const hull = new THREE.MeshStandardMaterial({ color: hullColor, roughness: 0.42, metalness: 0.45 });
-    const dark = new THREE.MeshStandardMaterial({ color: noseColor, roughness: 0.5, metalness: 0.5 });
+    const pt = panelTex();
+    const hull = new THREE.MeshStandardMaterial({ color: hullColor, roughness: 0.55, metalness: 0.55, map: pt.map, bumpMap: pt.bump, bumpScale: 0.8, roughnessMap: pt.bump });
+    const dark = new THREE.MeshStandardMaterial({ color: noseColor, roughness: 0.6, metalness: 0.6, map: pt.map, bumpMap: pt.bump, bumpScale: 0.8, roughnessMap: pt.bump });
     // Bandas pintadas (no luminosas) y luces de posición pequeñas.
     const glow = new THREE.MeshStandardMaterial({ color: bandColor, roughness: 0.6, metalness: 0.2 });
     const glow2 = glow;

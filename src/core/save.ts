@@ -35,6 +35,8 @@ export interface WorldState {
   upgrades: Upgrades;
   best: number;
   destroyed: number[];
+  /** Dinero de ese mundo: cada mundo tiene su propia cuenta. */
+  cash?: number;
 }
 
 const KEY = 'pulsar-rush-save-v2';
@@ -84,15 +86,17 @@ export function parseSave(raw: string | null): SaveData {
   }
 }
 
-/** Cambia de mundo guardando el misil, el récord y los objetivos del actual. */
+/** Cambia de mundo guardando el misil, el récord, los objetivos y el dinero del actual. */
 export function switchWorld(s: SaveData, level: number): void {
   const allowed = level === BONUS_LEVEL ? s.bonusWorld : level >= 1 && level <= s.maxLevel;
   if (level === s.level || !allowed) return;
-  s.archive[s.level] = { upgrades: s.upgrades, best: s.best, destroyed: s.destroyed };
+  s.archive[s.level] = { upgrades: s.upgrades, best: s.best, destroyed: s.destroyed, cash: s.cash };
   const w = s.archive[level];
   s.upgrades = w ? { ...freshUpgrades(), ...w.upgrades } : freshUpgrades();
   s.best = w?.best ?? 0;
   s.destroyed = w?.destroyed ?? [];
+  // El dinero no viaja entre mundos: cada uno empieza de cero y guarda lo suyo.
+  s.cash = w?.cash ?? 0;
   delete s.archive[level];
   s.level = level;
 }

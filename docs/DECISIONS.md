@@ -82,3 +82,9 @@ Detalle en `docs/REQUIREMENTS.md`. Decisiones tomadas al implementarla:
 - El dueño lo pidió para "el segundo mapa". Se aplica a todos los mundos de tipo mar (2, 5, 8…), para que cada temática tenga su forma de volar; si solo debe ser el mundo 2, es cambiar una condición en `specFor`.
 - El misil sale recto hacia arriba desde una mesa de lanzamiento. Con el motor encendido y el dedo quieto sigue subiendo en vertical y no avanza; deslizar el dedo hacia arriba tumba el morro hacia delante (mismo sentido que en el resto de mundos). El morro responde algo más lento que en rampa para que la maniobra tenga peso.
 - Es más difícil a propósito: el piloto simulado necesita unos 50 vuelos para completar el mundo 2 (unos 30 en los de rampa).
+
+## 30. Dinero separado por mundo (R39)
+- Cada mundo guarda su propio saldo junto a su misil, récord y objetivos. Al estrenar un mundo se empieza con 0; al volver a uno anterior se recupera su saldo.
+- Las gemas, los aspectos y "sin anuncios" son comunes a todos los mundos.
+- Los packs de dinero y el dinero gratis por anuncio se ingresan en el mundo en el que estás.
+- Partidas ya empezadas: el saldo actual se queda en el mundo actual; los mundos archivados antes de este cambio vuelven con 0.

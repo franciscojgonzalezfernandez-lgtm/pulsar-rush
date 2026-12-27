@@ -202,4 +202,17 @@ describe('economy and progression', () => {
     expect(fly(0)).toBeLessThan(5);
     expect(fly(-0.6)).toBeGreaterThan(300);
   });
+
+  it('each world keeps its own cash account', () => {
+    const s = defaultSave();
+    s.cash = 5000;
+    advanceWorld(s);
+    expect(s.level).toBe(2);
+    expect(s.cash).toBe(0);
+    s.cash = 70;
+    switchWorld(s, 1);
+    expect(s.cash).toBe(5000);
+    switchWorld(s, 2);
+    expect(s.cash).toBe(70);
+  });
 });

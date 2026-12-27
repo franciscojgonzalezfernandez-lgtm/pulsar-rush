@@ -61,7 +61,7 @@ petición nueva se apunta ahí antes de implementarla. Ver también `docs/PLAN.m
   que expone `debug.setInput(pulsando, giro, inclinación)`).
 - Web de pruebas: https://franciscojgonzalezfernandez-lgtm.github.io/pulsar-rush/ (se despliega
   sola al subir a `main`).
-- Monedas: dinero (billetes, se gana jugando) y gemas (solo con dinero real; aspectos y último mundo).
+- Monedas: dinero (billetes, se gana jugando; cuenta separada por mundo) y gemas (solo con dinero real; aspectos y último mundo).
 - Música y efectos: originales y sintetizados en `src/services/audio.ts`; se evoca un estilo, nunca
   se copian melodías con derechos.
 - Nunca commitear keystores, certificados ni claves (ver `.gitignore`).

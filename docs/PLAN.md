@@ -18,18 +18,18 @@ Leyenda: ✅ hecho · 🔜 siguiente · ⏳ pendiente · 👤 requiere al dueño
 - ✅ Bonus por anuncio (×3 al terminar, ×2 durante 3 partidas) y botón "sin anuncios", ambos con simulador
 - ✅ Música generativa propia, vibración háptica, filas de bloques móviles desde la etapa 3
 - ✅ Pantallas alargadas (hasta 20:9) sin bandas y margen seguro para notch / isla dinámica
-- ✅ Web de pruebas instalable en la pantalla de inicio (`.github/workflows/pages.yml`), publicada en
-  <https://franciscojgonzalezfernandez-lgtm.github.io/pulsar-rush/> (GitHub Pages activado el 2026-12-27;
-  se vuelve a publicar con cada subida a `main`)
+- ✅ Web de pruebas publicada y verificada: https://franciscojgonzalezfernandez-lgtm.github.io/pulsar-rush/
 - ⏳ Suavizar picos de dificultad a partir de la etapa 50
 - ⏳ Rendimiento en gama baja (objetivo 60 fps) y prueba en teléfonos reales 👤
 - ⏳ Más variedad: nuevos tipos de obstáculo y núcleos con patrones
 
-## Fase 3 — Identidad y material de tienda
+## Fase 3 — Identidad y material de tienda 🔜
 - 👤 Confirmar nombre y `appId` (comprobar que no existe en las tiendas ni como marca)
-- ⏳ Icono y pantalla de carga (generados por código)
+- ✅ Icono y pantalla de carga generados por código (`assets/`, volcados a android/ e ios/ con `@capacitor/assets`)
+- ✅ Borrador de política de privacidad en la web de pruebas (`public/privacy.html`)
+- 👤 Datos del responsable para la política de privacidad (nombre o empresa y correo de contacto)
 - ⏳ Capturas automáticas para todas las medidas de tienda (Playwright)
-- ⏳ Ficha: descripción es/en, palabras clave, política de privacidad (página pública)
+- ⏳ Ficha: descripción es/en y palabras clave
 
 ## Fase 4 — Monetización
 - 👤 Crear cuenta de AdMob y dar los identificadores de app y de bloques de anuncios

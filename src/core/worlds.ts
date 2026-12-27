@@ -1,3 +1,5 @@
+import { BONUS_LEVEL } from './economy';
+
 /**
  * Mundos: cada nivel cambia de temática (tierra, mar, espacio…), de misil, de objetivos
  * y de dificultad. El misil empieza de cero en cada mundo.
@@ -110,7 +112,33 @@ export const WORLDS: World[] = [
   },
 ];
 
+/** Mundo final de pago (gemas): isla volcánica. */
+export const BONUS_WORLD: World = {
+  kind: 'land', name: { es: 'ISLA VOLCÁNICA', en: 'VOLCANO ISLAND' },
+  zenith: 0x3a2030, horizon: 0xf08a4a, sun: 0xffc27a, fog: 0x8a5a4a,
+  groundA: 0x3a3230, groundB: 0x1c1817, rock: 0x241d1c, rockTop: 0xc2491c,
+  hull: 0x1a1a1e, nose: 0xd9a52b, band: 0xc0392b, ui: 0xff7a3d, ui2: 0xffd23a,
+  sunHeight: 0.16, clouds: 0.6, targets: LAND_TARGETS, obstacle: { model: 'rock', r: 10, h: [35, 90] },
+};
+
+/** Aspectos especiales del misil, que se compran con gemas. */
+export interface Skin {
+  id: string;
+  name: { es: string; en: string };
+  gems: number;
+  hull: number;
+  nose: number;
+  band: number;
+}
+export const SKINS: Skin[] = [
+  { id: 'gold', name: { es: 'ORO', en: 'GOLD' }, gems: 120, hull: 0xd9a52b, nose: 0x2a2118, band: 0xfff2c0 },
+  { id: 'stealth', name: { es: 'FURTIVO', en: 'STEALTH' }, gems: 80, hull: 0x17191d, nose: 0x0c0d10, band: 0x4fd8ff },
+  { id: 'arctic', name: { es: 'ÁRTICO', en: 'ARCTIC' }, gems: 60, hull: 0xf2f6fa, nose: 0x2f6fc4, band: 0x15171c },
+  { id: 'crimson', name: { es: 'CARMESÍ', en: 'CRIMSON' }, gems: 60, hull: 0xb3261e, nose: 0x15171c, band: 0xf2f2f2 },
+];
+
 export function worldFor(level: number): World {
+  if (level === BONUS_LEVEL) return BONUS_WORLD;
   return WORLDS[(level - 1) % WORLDS.length];
 }
 

@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { generateCourse } from '../src/core/course';
-import { AD_WHEEL, finishDistance, flightCash, fmt, spinWheel, upgradeCost, worldMult } from '../src/core/economy';
+import { AD_BAR, BONUS_LEVEL, barMult, finishDistance, flightCash, fmt, upgradeCost, worldMult } from '../src/core/economy';
 import { Flight } from '../src/core/flight';
 import { initialState, specFor, step } from '../src/core/physics';
 import { advanceWorld, defaultSave, parseSave, switchWorld } from '../src/core/save';
 import { simulateFlight, simulateLevel } from '../src/core/sim';
 import { tierFor, worldFor } from '../src/core/worlds';
+
+/** Todos los objetivos ya destruidos: el vuelo simulado no acaba contra ninguno. */
+const clear = () => Array.from({ length: 300 }, (_, i) => i);
 
 describe('physics', () => {
   it('pitch input changes the climb and leaving the airspace ends the flight', () => {
@@ -50,9 +53,9 @@ describe('physics', () => {
     expect(s.y).toBe(0);
   });
   it('each upgrade flies farther', () => {
-    const base = simulateFlight(1, { engine: 2, fuel: 2, income: 0 }).distance;
-    expect(simulateFlight(1, { engine: 3, fuel: 2, income: 0 }).distance).toBeGreaterThan(base);
-    expect(simulateFlight(1, { engine: 2, fuel: 3, income: 0 }).distance).toBeGreaterThan(base);
+    const base = simulateFlight(1, { engine: 2, fuel: 2, income: 0 }, clear()).distance;
+    expect(simulateFlight(1, { engine: 3, fuel: 2, income: 0 }, clear()).distance).toBeGreaterThan(base);
+    expect(simulateFlight(1, { engine: 2, fuel: 3, income: 0 }, clear()).distance).toBeGreaterThan(base);
   });
 });
 
@@ -82,7 +85,7 @@ describe('course and flight', () => {
     expect(f.targets).toBe(1);
   });
   it('a strong rocket reaches the finish line', () => {
-    const r = simulateFlight(1, { engine: 30, fuel: 30, income: 0 });
+    const r = simulateFlight(1, { engine: 30, fuel: 30, income: 0 }, clear());
     expect(r.finished).toBe(true);
   });
   it('destroyed targets never come back', () => {
@@ -131,11 +134,36 @@ describe('economy and progression', () => {
     expect(finishDistance(3)).toBe(6000);
     for (let l = 1; l <= 6; l++) expect(generateCourse(l).items.filter((i) => i.kind === 'target').length).toBeGreaterThan(15);
   });
-  it('ad wheel favours small multipliers', () => {
-    expect(AD_WHEEL.map((s) => s.mult)).toEqual([2, 3, 6, 10]);
-    for (let i = 1; i < AD_WHEEL.length; i++) expect(AD_WHEEL[i].weight).toBeLessThan(AD_WHEEL[i - 1].weight);
-    expect(spinWheel(0)).toBe(0);
-    expect(spinWheel(0.999)).toBe(3);
+  it('ad bar gives bigger prizes narrower segments', () => {
+    expect(AD_BAR.reduce((a, s) => a + s.width, 0)).toBe(100);
+    expect(barMult(0)).toBe(2);
+    expect(barMult(0.5)).toBe(10);
+    expect(barMult(0.999)).toBe(2);
+    const share = (m: number) => AD_BAR.filter((s) => s.mult === m).reduce((a, s) => a + s.width, 0);
+    expect(share(2)).toBeGreaterThan(share(3));
+    expect(share(3)).toBeGreaterThan(share(6));
+    expect(share(6)).toBeGreaterThan(share(10));
+  });
+  it('hitting a target ends the flight', () => {
+    const c = generateCourse(1);
+    const t = c.items.find((i) => i.kind === 'target')!;
+    c.items = [{ ...t, x: 0, y: 30, z: 40, r: 60, h: 0 }];
+    const f = new Flight(specFor(5, 5), c);
+    for (let i = 0; i < 600 && !f.over; i++) f.step({ thrust: true, steer: 0 }, 1 / 60);
+    expect([f.targets, f.detonated, f.finished]).toEqual([1, true, false]);
+    expect(f.distance).toBeLessThan(120);
+  });
+  it('the bonus world needs gems and behaves like world 8', () => {
+    const s = defaultSave();
+    switchWorld(s, BONUS_LEVEL);
+    expect(s.level).toBe(1);
+    s.bonusWorld = true;
+    switchWorld(s, BONUS_LEVEL);
+    expect(s.level).toBe(BONUS_LEVEL);
+    expect(finishDistance(BONUS_LEVEL)).toBe(finishDistance(8));
+    expect(worldFor(BONUS_LEVEL).name.en).toBe('VOLCANO ISLAND');
+    switchWorld(s, 1);
+    expect(s.level).toBe(1);
   });
   it('keeps each world\'s missile when switching', () => {
     const s = defaultSave();

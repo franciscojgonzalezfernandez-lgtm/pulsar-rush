@@ -18,6 +18,8 @@ export class Flight {
   finished = false;
   /** Segundos que quedan para volver al espacio aéreo; null si se está dentro. */
   airspaceLeft: number | null = null;
+  /** El misil explotó contra un objetivo. */
+  detonated = false;
   /** Ids de objetivos destruidos en este vuelo. */
   readonly destroyedNow: number[] = [];
   private used = new Set<number>();
@@ -71,14 +73,13 @@ export class Flight {
         this.targets++;
         this.destroyedNow.push(it.id);
         this.targetValue += it.value;
-        // Atravesar un objetivo lo destruye y apenas frena el misil.
-        s.vx *= 0.94;
-        s.vz *= 0.94;
-        if (s.y < 3 && s.alive) s.vy = Math.max(s.vy, 6);
+        // El misil detona contra el objetivo: ambos se destruyen y el vuelo termina ahí.
+        this.detonated = true;
+        s.alive = false;
       }
       events.push({ type: it.kind, item: it });
     }
-    if (surface !== 'none') {
+    if (surface !== 'none' && !this.detonated) {
       // Si el impacto final destruye un objetivo, cuenta: el vuelo termina igualmente.
       events.push({ type: surface });
     }

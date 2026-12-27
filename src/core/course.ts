@@ -1,4 +1,4 @@
-import { finishDistance } from './economy';
+import { finishDistance, rank } from './economy';
 import { makeRng } from './rng';
 import { worldFor } from './worlds';
 
@@ -35,8 +35,8 @@ export function generateCourse(level: number): Course {
   const items: CourseItem[] = [];
   const total = world.targets.reduce((a, t) => a + t.weight, 0);
   // La dificultad sube con el nivel: más obstáculos y menos combustible por el camino.
-  const obstacleChance = Math.min(0.3, 0.1 + level * 0.025);
-  const fuelChance = Math.max(0.12, 0.24 - level * 0.012);
+  const obstacleChance = Math.min(0.3, 0.1 + rank(level) * 0.025);
+  const fuelChance = Math.max(0.12, 0.24 - rank(level) * 0.012);
   let z = 190;
   let id = 0;
   while (z < finish - 120) {

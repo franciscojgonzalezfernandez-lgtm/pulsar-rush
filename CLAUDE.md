@@ -9,8 +9,9 @@ El dueño del proyecto quiere **interacción mínima**: decidir por defecto, doc
 en `docs/DECISIONS.md` y preguntar solo lo que nadie más puede responder (cuentas, pagos, marca).
 
 ## El juego en una frase
-Mantén pulsado para propulsar (combustible limitado), desliza a los lados para girar y arriba/abajo
-para inclinar (sin pasar del techo del espacio aéreo), destruye objetivos
+Mantén pulsado para propulsar (combustible limitado), desliza a los lados para girar y abajo/arriba
+para subir/bajar el morro (sin pasar del techo del espacio aéreo), destruye objetivos (el impacto
+termina el vuelo)
 (tanques, torres, radares, barcos, submarinos, satélites…) para ganar dinero, compra mejoras
 (cohete, combustible, beneficio; el planeo mejora con el cohete) y llega a la meta (5.000 m, +500 m por mundo). Cada mundo
 cambia de temática realista (tierra → mar → órbita → …), de misil y de dificultad, y el misil
@@ -60,6 +61,7 @@ petición nueva se apunta ahí antes de implementarla. Ver también `docs/PLAN.m
   que expone `debug.setInput(pulsando, giro, inclinación)`).
 - Web de pruebas: https://franciscojgonzalezfernandez-lgtm.github.io/pulsar-rush/ (se despliega
   sola al subir a `main`).
+- Monedas: dinero (billetes, se gana jugando) y gemas (solo con dinero real; aspectos y último mundo).
 - Música y efectos: originales y sintetizados en `src/services/audio.ts`; se evoca un estilo, nunca
   se copian melodías con derechos.
 - Nunca commitear keystores, certificados ni claves (ver `.gitignore`).

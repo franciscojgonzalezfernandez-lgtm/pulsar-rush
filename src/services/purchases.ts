@@ -7,6 +7,7 @@ import { load, persist } from '../core/save';
 export interface PurchasesProvider {
   buyNoAds(): Promise<boolean>;
   buyCashPack(packId: string): Promise<boolean>;
+  buyGems(packId: string): Promise<boolean>;
   restore(): Promise<boolean>;
 }
 
@@ -15,6 +16,9 @@ class MockPurchases implements PurchasesProvider {
     return true;
   }
   async buyCashPack() {
+    return true;
+  }
+  async buyGems() {
     return true;
   }
   async restore() {
@@ -33,4 +37,6 @@ export const purchases = {
     return true;
   },
   buyCashPack: (packId: string) => provider.buyCashPack(packId),
+  /** Gemas: la única moneda que se compra con dinero real para aspectos y el mundo final. */
+  buyGems: (packId: string) => provider.buyGems(packId),
 };

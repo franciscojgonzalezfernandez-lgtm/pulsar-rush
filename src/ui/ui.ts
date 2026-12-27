@@ -1,5 +1,7 @@
 import {
-  AD_WHEEL,
+  AD_BAR,
+  BONUS_LEVEL,
+  BONUS_WORLD_GEMS,
   BOOST_RUNS,
   CRATE_COOLDOWN_MS,
   MAX_LEVEL,
@@ -8,7 +10,7 @@ import {
   finishDistance,
   fmt,
   incomeMult,
-  spinWheel,
+  barMult,
   upgradeCost,
   worldMult,
   type UpgradeId,
@@ -17,7 +19,7 @@ import { generateCourse } from '../core/course';
 import { lang, t } from '../core/i18n';
 import { AIRSPACE_GRACE } from '../core/physics';
 import { FREE_CASH_PER_DAY, advanceWorld, load, persist, switchWorld } from '../core/save';
-import { TIER_NAMES, tierFor, worldFor } from '../core/worlds';
+import { SKINS, TIER_NAMES, tierFor, worldFor } from '../core/worlds';
 import type { FlightSummary, Game, HudData } from '../game/game';
 import { ads } from '../services/ads';
 import { music, sfx } from '../services/audio';
@@ -31,9 +33,13 @@ const PACKS = [
   { id: 'cash_m', mult: 9000, price: '2,99 €' },
   { id: 'cash_l', mult: 30000, price: '6,99 €' },
 ];
-/** Sectores de la ruleta: 20 casillas repartidas 10/6/3/1 = 50/30/15/5 %. */
-const WHEEL_SEGMENTS = [0, 1, 0, 2, 0, 1, 0, 1, 0, 2, 0, 1, 0, 3, 0, 1, 0, 2, 0, 1];
-const WHEEL_COLORS = ['#2f6fd6', '#2fa866', '#d98a1f', '#d6332f'];
+const GEM_PACKS = [
+  { id: 'gems_s', gems: 80, price: '1,99 €' },
+  { id: 'gems_m', gems: 250, price: '4,99 €' },
+  { id: 'gems_l', gems: 700, price: '9,99 €' },
+];
+const BAR_COLORS: Record<number, string> = { 2: '#a8392f', 3: '#c9812a', 6: '#b9a52c', 10: '#2fa866' };
+const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
 const h = (html: string) => {
   const d = document.createElement('div');
@@ -64,6 +70,7 @@ export class UI {
     this.root.innerHTML = '';
     const top = h(`<div class="top">
       <div class="cash glass" data-k="bank">${coinHtml()}<span data-k="cash">0</span></div>
+      <button class="cash gems glass" data-k="gembank">${ic('gem', 'coin')}<span data-k="gems">0</span></button>
       <button class="icon glass nav" data-k="prev">${SVG.prev}</button>
       <div class="pill glass" data-k="world"></div>
       <button class="icon glass nav" data-k="next">${SVG.next}</button>
@@ -116,6 +123,7 @@ export class UI {
     };
     this.els.pause.onclick = () => this.pause();
     this.els.shop.onclick = () => this.openShop();
+    this.els.gembank.onclick = () => this.openShop();
     this.els.noads.onclick = () => this.openNoAds();
     this.els.crate.onclick = () => this.openCrate();
     this.els.prev.onclick = () => this.goWorld(-1);
@@ -216,7 +224,8 @@ export class UI {
   private paintTop() {
     const s = load();
     this.syncCash();
-    this.els.world.textContent = `${t.world} ${s.level} · ${worldFor(s.level).name[lang]}`;
+    this.els.world.textContent = s.level === BONUS_LEVEL ? worldFor(s.level).name[lang] : `${s.level} · ${worldFor(s.level).name[lang]}`;
+    this.els.gems.textContent = String(s.gems);
     this.els.mute.innerHTML = s.muted ? SVG.mute : SVG.sound;
     const fin = finishDistance(s.level);
     this.els.finish.textContent = `${fin} m`;
@@ -229,14 +238,17 @@ export class UI {
   private paintHangar() {
     const s = load();
     this.paintTop();
-    this.els.prev.classList.toggle('hidden', s.maxLevel < 2);
-    this.els.next.classList.toggle('hidden', s.maxLevel < 2);
-    (this.els.prev as HTMLButtonElement).disabled = s.level <= 1;
-    (this.els.next as HTMLButtonElement).disabled = s.level >= s.maxLevel;
+    const worlds = this.worldList();
+    const at = worlds.indexOf(s.level);
+    this.els.prev.classList.toggle('hidden', worlds.length < 2);
+    this.els.next.classList.toggle('hidden', worlds.length < 2);
+    this.els.gembank.classList.remove('hidden');
+    (this.els.prev as HTMLButtonElement).disabled = at <= 0;
+    (this.els.next as HTMLButtonElement).disabled = at >= worlds.length - 1;
     this.els.dist.textContent = `${t.best} ${s.best} m`;
     this.els.bar.style.width = `${Math.min(100, (s.best / finishDistance(s.level)) * 100)}%`;
     this.els.tier.textContent = TIER_NAMES[tierFor(s.upgrades)][lang];
-    const cleared = s.level < s.maxLevel;
+    const cleared = s.level < s.maxLevel && s.level !== BONUS_LEVEL;
     this.els.status.innerHTML = `${cleared ? `<b>${t.cleared}</b> · ` : ''}${this.targetsLeft(s.level)} ${t.targetsLeft}`;
     this.els.boost.innerHTML = `${ic('boost')}<span>${s.boostRuns > 0 ? `×2 · ${s.boostRuns} ${t.flights}` : t.boost}</span>`;
     this.els.noads.innerHTML = `${ic('noads')}<span>${s.noAds ? t.noAdsOn : t.noAds}</span>`;
@@ -291,10 +303,19 @@ export class UI {
     this.paintHangar();
   }
 
+  /** Mundos a los que se puede ir: los desbloqueados y, si se compró, el último mundo. */
+  private worldList(): number[] {
+    const s = load();
+    const list = Array.from({ length: s.maxLevel }, (_, i) => i + 1);
+    if (s.bonusWorld) list.push(BONUS_LEVEL);
+    return list;
+  }
+
   private goWorld(dir: number) {
     const s = load();
-    const to = s.level + dir;
-    if (to < 1 || to > s.maxLevel) return;
+    const worlds = this.worldList();
+    const to = worlds[worlds.indexOf(s.level) + dir];
+    if (to === undefined) return;
     switchWorld(s, to);
     persist();
     sfx.click();
@@ -321,6 +342,7 @@ export class UI {
     this.els.pause.classList.remove('hidden');
     this.els.prev.classList.add('hidden');
     this.els.next.classList.add('hidden');
+    this.els.gembank.classList.add('hidden');
     this.els.airspace.classList.add('hidden');
     this.els.toasts.innerHTML = '';
   }
@@ -357,20 +379,30 @@ export class UI {
     const clearedNow = r.finished && !r.replay;
     let total = r.cash + r.targetCash;
     const mult = incomeMult(s.upgrades.income) * (r.boosted ? 2 : 1);
-    const wrap = h(`<div class="overlay"><div class="panel glass">
-      <h2 class="${r.finished ? 'win' : ''}">${clearedNow ? t.worldCleared : r.lost ? t.airspaceLost : t.flightReward}</h2>
-      <div class="line"><span>${t.distance}</span><span>${Math.round(r.distance)} m${r.record ? ` · ${t.newRecord}` : ''}</span></div>
-      <div class="line"><span>${t.targets}</span><span>${r.targets}</span></div>
+    const maxMult = Math.max(...AD_BAR.map((b) => b.mult));
+    const segs = AD_BAR.map((b) => `<i style="flex:${b.width};background:${BAR_COLORS[b.mult]}">×${b.mult}</i>`).join('');
+    const title = clearedNow ? t.worldCleared : r.lost ? t.airspaceLost : t.flightReward;
+    const wrap = h(`<div class="overlay"><div class="panel glass reward">
+      <div class="kicker">${t.world} ${r.level === BONUS_LEVEL ? '' : r.level} · ${worldFor(r.level).name[lang]}</div>
+      <h2 class="${r.finished ? 'win' : ''}">${title}</h2>
+      <div class="line"><span>${t.distance}</span><span>${Math.round(r.distance)} m${r.record ? `<em class="tag">${t.newRecord}</em>` : ''}</span></div>
       <div class="line"><span>${t.multiplier}</span><span>×${mult.toFixed(2)}</span></div>
-      <div class="line"><span>${t.cashDistance}</span><span class="gold">${coinHtml()}${fmt(r.cash)}</span></div>
-      <div class="line"><span>${t.cashTargets}</span><span class="gold">${coinHtml()}${fmt(r.targetCash)}</span></div>
-      <div class="totalbox" data-r="box"><small>${t.total}</small><b>${coinHtml()}<span data-r="total">0</span></b></div>
+      <div class="incomebox"><small>${t.cashDistance}</small><b>${coinHtml()}${fmt(r.cash)}</b></div>
+      ${r.targetCash > 0 ? `<div class="targetbox"><small>${t.boom}</small><b><span class="reticle"></span>+${coinHtml()}${fmt(r.targetCash)}</b></div>` : ''}
+      <div class="line total"><span>${t.total}</span><span class="gold" data-r="box">${coinHtml()}<span data-r="total">0</span></span></div>
       ${clearedNow ? `<div class="note">${t.newRocket}</div>` : ''}
-      <button class="btn ok" data-r="ad">${ic('ad', 'mini')}${t.spin}</button>
+      <div class="meter" data-r="meter">
+        <div class="cursor" data-r="cursor"></div>
+        <div class="segs">${segs}</div>
+        <div class="hint">${t.stopBar}</div>
+      </div>
+      <div class="upto" data-r="upto">${coinHtml()}${fmt(total)} → ${coinHtml()}<b>${fmt(total * maxMult)}</b></div>
+      <button class="btn ok" data-r="ad">${ic('ad', 'mini')}${t.watchFor} <b data-r="live">×2</b></button>
       <button class="btn ${clearedNow ? 'pink' : 'ghost'}" data-r="ok">${clearedNow ? t.nextWorld : t.cont}</button>
     </div></div>`);
-    const totalEl = wrap.querySelector<HTMLElement>('[data-r=total]')!;
-    const box = wrap.querySelector<HTMLElement>('[data-r=box]')!;
+    const q = <T extends HTMLElement>(k: string) => wrap.querySelector<T>(`[data-r=${k}]`)!;
+    const totalEl = q('total');
+    const box = q('box');
     const count = (from: number, to: number) => {
       const t0 = performance.now();
       const tick = (now: number) => {
@@ -380,32 +412,64 @@ export class UI {
       };
       requestAnimationFrame(tick);
     };
-    const coinsFromBox = (n: number) => {
+    const billsFromBox = (n: number) => {
       const b = box.getBoundingClientRect();
       this.flyCoins(b.left + b.width / 2, b.top + b.height / 2, n);
     };
     count(0, total);
     this.root.append(wrap);
     // El dinero del vuelo viaja a la banca nada más mostrarse.
-    window.setTimeout(() => coinsFromBox(10), 750);
+    window.setTimeout(() => billsFromBox(10), 750);
 
-    const adBtn = wrap.querySelector<HTMLButtonElement>('[data-r=ad]')!;
+    // Medidor: el cursor recorre la barra de lado a lado hasta que se pulsa el anuncio.
+    const cursor = q('cursor');
+    const live = q('live');
+    const adBtn = q<HTMLButtonElement>('ad');
+    let pos = 0;
+    let running = true;
+    let lastMult = 0;
+    const t0 = performance.now();
+    const move = (now: number) => {
+      if (!running || !wrap.isConnected) return;
+      const ph = (((now - t0) / 1150) % 2 + 2) % 2;
+      pos = ph < 1 ? ph : 2 - ph;
+      cursor.style.left = `${pos * 100}%`;
+      const m = barMult(pos);
+      if (m !== lastMult) {
+        lastMult = m;
+        live.textContent = `×${m}`;
+        live.style.color = m >= 6 ? '#fff36b' : '';
+      }
+      requestAnimationFrame(move);
+    };
+    requestAnimationFrame(move);
+
     adBtn.onclick = async () => {
+      if (adBtn.disabled) return;
       adBtn.disabled = true;
+      running = false;
+      const m = barMult(pos);
+      sfx.tick();
+      q('meter').classList.add('locked');
       if (!(await ads.showRewarded())) {
         adBtn.disabled = false;
+        running = true;
+        q('meter').classList.remove('locked');
+        requestAnimationFrame(move);
         return;
       }
-      const m = await this.spin();
       s.cash += total * (m - 1);
       persist();
       count(total, total * m);
       total *= m;
+      q('upto').innerHTML = `<b class="won">×${m}</b>`;
+      sfx.win(m >= 10 ? 3 : m >= 6 ? 2 : m >= 3 ? 1 : 0);
       adBtn.remove();
-      window.setTimeout(() => coinsFromBox(16), 500);
+      window.setTimeout(() => billsFromBox(8 + m * 2), 400);
     };
-    wrap.querySelector<HTMLButtonElement>('[data-r=ok]')!.onclick = async () => {
+    q<HTMLButtonElement>('ok').onclick = async () => {
       sfx.click();
+      running = false;
       wrap.remove();
       await ads.maybeInterstitial();
       if (clearedNow) {
@@ -419,45 +483,7 @@ export class UI {
       }
       this.showHangar();
     };
-    if (!r.finished) sfx.lose();
-  }
-
-  /** Ruleta del anuncio: devuelve el multiplicador que ha tocado. */
-  private spin(): Promise<number> {
-    return new Promise((resolve) => {
-      const n = WHEEL_SEGMENTS.length;
-      const step = 360 / n;
-      const stops = WHEEL_SEGMENTS.map((k, i) => `${WHEEL_COLORS[k]} ${i * step}deg ${(i + 1) * step}deg`).join(',');
-      const labels = WHEEL_SEGMENTS.map((k, i) => `<span style="transform:rotate(${i * step + step / 2}deg)"><b>×${AD_WHEEL[k].mult}</b></span>`).join('');
-      const wrap = h(`<div class="overlay top"><div class="panel glass wheelpanel">
-        <h2>${t.wheelTitle}</h2>
-        <div class="wheelbox"><div class="pointer"></div><div class="wheel" style="background:conic-gradient(${stops})">${labels}<div class="hub">${coinHtml()}</div></div></div>
-        <div class="wheelresult" data-w="res">&nbsp;</div>
-      </div></div>`);
-      this.root.append(wrap);
-      const wheel = wrap.querySelector<HTMLElement>('.wheel')!;
-      const sector = spinWheel(Math.random());
-      const options = WHEEL_SEGMENTS.map((k, i) => (k === sector ? i : -1)).filter((i) => i >= 0);
-      const seg = options[Math.floor(Math.random() * options.length)];
-      // La casilla elegida acaba bajo el puntero (arriba), con un pequeño desvío dentro de ella.
-      const target = 360 * 6 - (seg * step + step / 2) + (Math.random() - 0.5) * step * 0.6;
-      const anim = wheel.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${target}deg)` }], { duration: 4200, easing: 'cubic-bezier(.12,.6,.1,1)', fill: 'forwards' });
-      // Tic-tac que se va frenando con la ruleta.
-      const timers: number[] = [];
-      for (let at = 0, gap = 45; at < 4100; at += gap, gap *= 1.085) timers.push(window.setTimeout(() => sfx.tick(), at));
-      anim.onfinish = () => {
-        timers.forEach((id) => window.clearTimeout(id));
-        const m = AD_WHEEL[sector].mult;
-        const res = wrap.querySelector<HTMLElement>('[data-w=res]')!;
-        res.textContent = `×${m}`;
-        res.classList.add('show', `m${m}`);
-        sfx.win(sector);
-        window.setTimeout(() => {
-          wrap.remove();
-          resolve(m);
-        }, 1300);
-      };
-    });
+    if (!r.finished && r.targetCash <= 0) sfx.lose();
   }
 
   // ---------- paneles ----------
@@ -483,14 +509,77 @@ export class UI {
     }
     const wm = worldMult(s.level);
     const free = Math.round(300 * wm);
+    const swatch = (k: { hull: number; nose: number; band: number }) =>
+      `<span class="swatch" style="background:linear-gradient(90deg, ${hex(k.nose)} 0 22%, ${hex(k.hull)} 22% 46%, ${hex(k.band)} 46% 54%, ${hex(k.hull)} 54% 100%)"></span>`;
+    const skinBtn = (id: string, gems: number) => {
+      const owned = id === '' || s.skins.includes(id);
+      if (s.skin === id) return `<button class="btn" disabled>${t.inUse}</button>`;
+      return owned ? `<button class="btn ok" data-skin="${id}">${t.use}</button>` : `<button class="btn pink" data-skin="${id}">${ic('gem', 'mini')}${gems}</button>`;
+    };
     const wrap = this.modal(
       t.shop,
-      `<div class="sect">${t.cashPacks}</div>
+      `<div class="sect">${t.gems} · ${ic('gem', 'coin')}<b data-p="gemcount">${s.gems}</b></div>
+       <div class="shopgrid three">${GEM_PACKS.map((p) => `<div class="pack">${ic('gem')}<b class="gemtxt">${p.gems}</b><button class="btn" data-p="${p.id}">${p.price}</button></div>`).join('')}</div>
+       <div class="note">${t.gemsDesc}</div>
+       <div class="sect">${t.skins}</div>
+       <div class="skinlist">
+         <div class="skin">${swatch(worldFor(s.level))}<b>${t.skinDefault}</b>${skinBtn('', 0)}</div>
+         ${SKINS.map((k) => `<div class="skin">${swatch(k)}<b>${k.name[lang]}</b>${skinBtn(k.id, k.gems)}</div>`).join('')}
+       </div>
+       <div class="sect">${t.bonusWorld}</div>
+       <div class="pack wide">${ic(s.bonusWorld ? 'flag' : 'lock')}<b class="plain">${worldFor(BONUS_LEVEL).name[lang]}</b><button class="btn pink" data-p="bonus" ${s.bonusWorld ? 'disabled' : ''}>${s.bonusWorld ? t.unlocked : ic('gem', 'mini') + BONUS_WORLD_GEMS}</button></div>
+       <div class="sect">${t.cashPacks}</div>
        <div class="pack wide">${ic('boost')}<b>${fmt(free)}</b><button class="btn ok" data-p="free">${ic('ad', 'mini')}${t.free} ${s.freeCashLeft}/${FREE_CASH_PER_DAY}</button></div>
        <div class="shopgrid" style="margin-top:8px">${PACKS.map((p, i) => `<div class="pack">${ic(i === 0 ? 'coin' : i === 1 ? 'income' : 'shop')}<b>${fmt(p.mult * wm)}</b><button class="btn" data-p="${p.id}">${p.price}</button></div>`).join('')}
        <div class="pack">${ic('noads')}<b class="plain">${t.noAds}</b><button class="btn pink" data-p="noads" ${s.noAds ? 'disabled' : ''}>${s.noAds ? t.noAdsOn : '3,99 €'}</button></div></div>
        <div class="note">${t.simulated}</div>`,
     );
+    const reopen = () => {
+      const top = wrap.querySelector('.panel')!.scrollTop;
+      wrap.remove();
+      this.paintTop();
+      this.openShop();
+      this.root.querySelector('.overlay:last-of-type .panel')!.scrollTop = top;
+    };
+    const lacking = (btn: HTMLElement) => {
+      this.toast('needGems', 'bad', this.hangar);
+      wrap.querySelector('.panel')!.scrollTop = 0;
+      btn.blur();
+    };
+    for (const p of GEM_PACKS) {
+      wrap.querySelector<HTMLButtonElement>(`[data-p=${p.id}]`)!.onclick = async () => {
+        if (!(await purchases.buyGems(p.id))) return;
+        s.gems += p.gems;
+        persist();
+        sfx.buy();
+        reopen();
+      };
+    }
+    wrap.querySelectorAll<HTMLButtonElement>('[data-skin]').forEach((btn) => {
+      btn.onclick = () => {
+        const id = btn.dataset.skin!;
+        const skin = SKINS.find((k) => k.id === id);
+        if (skin && !s.skins.includes(id)) {
+          if (s.gems < skin.gems) return lacking(btn);
+          s.gems -= skin.gems;
+          s.skins.push(id);
+          sfx.buy();
+        } else sfx.click();
+        s.skin = id;
+        persist();
+        this.game.refreshRocket();
+        reopen();
+      };
+    });
+    const bonusBtn = wrap.querySelector<HTMLButtonElement>('[data-p=bonus]')!;
+    bonusBtn.onclick = () => {
+      if (s.gems < BONUS_WORLD_GEMS) return lacking(bonusBtn);
+      s.gems -= BONUS_WORLD_GEMS;
+      s.bonusWorld = true;
+      persist();
+      sfx.win(3);
+      reopen();
+    };
     const grant = (amount: number, from: HTMLElement) => {
       s.cash += amount;
       persist();

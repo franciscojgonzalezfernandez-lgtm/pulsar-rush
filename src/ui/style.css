@@ -151,3 +151,54 @@ button:disabled { opacity: .42; }
 .wheelresult.m10 { color: #ff5a4f; font-size: 58px; }
 .wheelresult.m6 { color: #ffb347; }
 .btn .ic { filter: none; }
+
+/* ---------- gemas, aspectos y tienda ---------- */
+.cash.gems { color: #7fe6ff; text-shadow: 0 0 10px rgba(53,216,255,.6); font-size: 15px; padding: 8px 10px; }
+.gemtxt { color: #7fe6ff !important; text-shadow: 0 0 10px rgba(53,216,255,.6) !important; }
+.shopgrid.three { grid-template-columns: repeat(3, 1fr); }
+.sect b { color: #7fe6ff; font-size: 13px; }
+.skinlist { display: flex; flex-direction: column; gap: 6px; }
+.skin { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); }
+.skin b { font-size: 11px; letter-spacing: .08em; }
+.skin .btn { margin: 0 0 0 auto; width: auto; min-width: 92px; padding: 8px 10px; font-size: 11px; }
+.swatch { width: 62px; height: 18px; border-radius: 9px 4px 4px 9px; box-shadow: inset 0 -4px 6px rgba(0,0,0,.35), 0 1px 3px rgba(0,0,0,.6); }
+
+/* ---------- panel de fin de vuelo ---------- */
+.reward { text-align: left; }
+.reward .kicker { text-align: right; font-size: 9px; letter-spacing: .22em; opacity: .65; font-weight: 400; }
+.reward h2 { font-size: 24px; margin: 2px 0 10px; }
+.reward .tag { margin-left: 8px; padding: 2px 6px; border-radius: 4px; font-style: normal; font-size: 8px; letter-spacing: .08em; background: #1fe85a; color: #04230e; }
+.incomebox { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid color-mix(in srgb, var(--c1) 45%, transparent); text-align: center; }
+.incomebox small, .targetbox small { display: block; text-align: right; font-size: 9px; letter-spacing: .16em; opacity: .75; }
+.incomebox b { font-size: 24px; color: #b9f5c4; }
+.targetbox { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; border: 2px solid #ffd23a; border-left-width: 10px; background: linear-gradient(180deg, rgba(255,210,58,.38), rgba(120,80,0,.5)); box-shadow: 0 0 22px rgba(255,200,40,.45); text-align: center; animation: bump .35s ease-out; }
+.targetbox small { color: #fff2c0; opacity: 1; }
+.targetbox b { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 32px; color: #ffe27a; text-shadow: 0 2px 0 #5a3a00; }
+.reticle { width: 26px; height: 26px; border: 3px solid #ffd23a; border-radius: 50%; position: relative; flex: none; }
+.reticle::before, .reticle::after { content: ''; position: absolute; background: #ffd23a; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.reticle::before { width: 36px; height: 3px; } .reticle::after { width: 3px; height: 36px; }
+.line.total { margin-top: 8px; font-size: 14px; border-top: 2px solid color-mix(in srgb, var(--c1) 45%, transparent); }
+.line.total .gold { font-size: 26px; }
+.meter { position: relative; margin: 22px 0 4px; }
+.meter .segs { display: flex; gap: 3px; }
+.meter .segs i { height: 30px; display: grid; place-items: center; border-radius: 5px; font-style: normal; font-size: 12px; color: #fff; text-shadow: 0 1px 2px #000; box-shadow: inset 0 -5px 8px rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.25); }
+.meter .cursor { position: absolute; top: -16px; width: 0; height: 46px; z-index: 2; }
+.meter .cursor::before { content: ''; position: absolute; left: -9px; top: 0; border: 9px solid transparent; border-top: 14px solid #fff; filter: drop-shadow(0 2px 2px #000); }
+.meter .cursor::after { content: ''; position: absolute; left: -1.5px; top: 12px; width: 3px; height: 36px; background: #fff; box-shadow: 0 0 6px #fff; }
+.meter.locked .cursor::after { background: #fff36b; box-shadow: 0 0 12px #fff36b; }
+.meter .hint { margin-top: 6px; text-align: center; font-size: 8px; letter-spacing: .1em; opacity: .7; font-weight: 400; }
+.upto { margin-top: 8px; text-align: center; font-size: 12px; letter-spacing: .06em; opacity: .95; }
+.upto b { color: var(--warn); font-size: 15px; }
+.upto .won { font-size: 30px; }
+.btn b { margin-left: 6px; font-size: 1.2em; }
+
+/* ---------- ajustes de legibilidad ---------- */
+.top { gap: 6px; }
+.pill { flex: 1 1 0; text-align: center; }
+.top .spacer { display: none; }
+.cash { padding: 8px 10px; font-size: 16px; }
+.ic.coin { width: 1.5em; height: 1.5em; vertical-align: -0.4em; margin-right: .2em; }
+.panelwrap .panel, .reward { background: rgba(12, 14, 24, .95); }
+.pack .btn .ic, .skin .btn .ic, .btn .ic.mini { width: 1.5em; height: 1.5em; }
+.reward h2 { font-size: 19px; }
+.icon.nav { width: 26px; flex: none; }

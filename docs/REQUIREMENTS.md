@@ -31,7 +31,21 @@ Leyenda: ✅ hecho · 🔜 en curso · ⏳ pendiente
 - ✅ R21. **Banda sonora imponente, no de 8 bits**, propia por temática: militar en tierra, épica naval en el mar, sinfónica espacial en órbita. Se compone música original en ese estilo de cine (no se copian melodías con derechos).
 - ✅ R22. **Efectos de sonido realistas y que enganchen**: explosiones que suenen a explosión, impulso de cohete real, dinero que suene a dinero, etc. Pensados para generar engagement (rachas de monedas, premios con fanfarria, ruleta con tic-tac).
 
+## Tanda del 28-12-2026 (tras la primera prueba en el móvil)
+- ✅ R23. **Techo del espacio aéreo más alto** (cambia R10).
+- ✅ R24. **Eje vertical invertido**: para subir se desliza el dedo hacia abajo (cambia R9).
+- ✅ R25. **Menos planeo sin combustible**: al quedarse sin combustible el misil debe caer antes.
+- ✅ R26. La banda sonora gusta: se mantiene (R21).
+- ✅ R27. **Billetes en lugar de monedas**, en iconos y animaciones, y con sonido de billetes (cambia R15 y R22).
+- ✅ R28. **Impactar un objetivo destruye también el misil**: el vuelo termina ahí.
+- ✅ R29. **Más dinero por objetivo destruido.**
+- ✅ R30. **Objetivos con más detalle realista.**
+- ✅ R31. **Multiplicador de anuncio en línea recta** (sustituye a la ruleta de R13): una barra con los multiplicadores, visible antes de pulsar el anuncio, para dar ganas de verlo. Los anuncios deben dar una recompensa buena.
+- ✅ R32. **Gemas**: moneda que se compra con dinero real, para desbloquear aspectos especiales del misil y un último mundo.
+- ✅ R33. **Panel de fin de vuelo más profesional** (referencia: captura enviada por el dueño): bloques de distancia, multiplicador e ingreso del vuelo, bloque destacado de "objetivo destruido", total, y el medidor de multiplicador con cursor visible antes de pulsar el anuncio, con el "hasta cuánto" puedes ganar. Diseño propio con esa estructura.
+
 ## Estado de verificación
-- R9–R20: comprobados con un bot en navegador de escritorio (capturas de tierra, mar y órbita) y con tests de `src/core`.
-- R21–R22 (música y sonido): el código se ejecuta sin errores, pero **nadie lo ha escuchado todavía**; falta el oído del dueño.
-- Nada de esta tanda se ha probado aún en un teléfono real.
+- R9–R20 y R23–R33: comprobados con un bot en navegador de escritorio (capturas) y con tests de `src/core`.
+- R21–R22 y el sonido de billetes de R27: el código se ejecuta sin errores; la banda sonora la ha aprobado el dueño (R26), los efectos nuevos están sin escuchar.
+- R32 (gemas): las compras son **simuladas**; conceden las gemas al instante sin cobrar. El cobro real llega con la Fase 4 (cuentas de tienda).
+- La tanda del 28-12 no se ha probado aún en un teléfono real.

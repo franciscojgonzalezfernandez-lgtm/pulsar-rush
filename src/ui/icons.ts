@@ -6,7 +6,7 @@ import { camoTex, panelTex } from '../game/textures';
  * Iconos de la interfaz: pequeños modelos 3D renderizados una vez a imagen al arrancar,
  * con materiales metálicos y reflejos, en lugar de emojis.
  */
-export type IconName = 'engine' | 'fuel' | 'income' | 'coin' | 'shop' | 'crate' | 'noads' | 'ad' | 'boost' | 'flag';
+export type IconName = 'engine' | 'fuel' | 'income' | 'coin' | 'shop' | 'crate' | 'noads' | 'ad' | 'boost' | 'flag' | 'gem' | 'lock';
 
 const std = (color: number, rough = 0.45, metal = 0.6, tex = true) => {
   const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
@@ -26,13 +26,56 @@ const add = (g: THREE.Group, geo: THREE.BufferGeometry, mat: THREE.Material, x =
   return m;
 };
 
-function coin(g: THREE.Group, x = 0, y = 0, z = 0, r = 0.8) {
-  const gold = std(0xf2b233, 0.28, 1, false);
+/** Textura de billete dibujada por código: cenefa, sello central y cifras. */
+let billTex: THREE.CanvasTexture | null = null;
+function billTexture() {
+  if (billTex) return billTex;
+  const cv = document.createElement('canvas');
+  cv.width = 256;
+  cv.height = 128;
+  const x = cv.getContext('2d')!;
+  x.fillStyle = '#4f9f58';
+  x.fillRect(0, 0, 256, 128);
+  x.strokeStyle = '#2f6b3a';
+  x.lineWidth = 7;
+  x.strokeRect(9, 9, 238, 110);
+  x.lineWidth = 2;
+  x.strokeRect(20, 20, 216, 88);
+  for (let i = 0; i < 26; i++) {
+    x.beginPath();
+    x.moveTo(24 + i * 8, 22);
+    x.lineTo(24 + i * 8, 106);
+    x.globalAlpha = 0.18;
+    x.stroke();
+  }
+  x.globalAlpha = 1;
+  x.fillStyle = '#a9d9a4';
+  x.beginPath();
+  x.ellipse(128, 64, 34, 38, 0, 0, Math.PI * 2);
+  x.fill();
+  x.stroke();
+  x.fillStyle = '#2f6b3a';
+  x.font = 'bold 44px sans-serif';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText('$', 128, 67);
+  x.font = 'bold 22px sans-serif';
+  for (const [px, py] of [[40, 38], [216, 38], [40, 92], [216, 92]]) x.fillText('100', px, py);
+  billTex = new THREE.CanvasTexture(cv);
+  billTex.colorSpace = THREE.SRGBColorSpace;
+  return billTex;
+}
+
+/** Fajo de billetes con su faja de papel. `n` billetes de alto. */
+function coin(g: THREE.Group, x = 0, y = 0, z = 0, r = 0.8, n = 6) {
   const c = new THREE.Group();
-  add(c, new THREE.CylinderGeometry(r, r, r * 0.2, 40), gold);
-  add(c, new THREE.TorusGeometry(r * 0.9, r * 0.09, 10, 40), gold, 0, r * 0.1, 0).rotation.x = Math.PI / 2;
-  add(c, new THREE.TorusGeometry(r * 0.9, r * 0.09, 10, 40), gold, 0, -r * 0.1, 0).rotation.x = Math.PI / 2;
-  add(c, new THREE.CylinderGeometry(r * 0.45, r * 0.45, r * 0.26, 4), std(0xd9951f, 0.3, 1, false)).rotation.y = Math.PI / 4;
+  const w = r * 2.2;
+  const d = r * 1.1;
+  const th = r * 0.07 * n;
+  const face = new THREE.MeshStandardMaterial({ map: billTexture(), roughness: 0.8, metalness: 0 });
+  const edge = new THREE.MeshStandardMaterial({ color: 0x8fc98a, roughness: 0.9, metalness: 0 });
+  add(c, new THREE.BoxGeometry(w, th, d), [edge, edge, face, face, edge, edge] as unknown as THREE.Material);
+  add(c, new THREE.BoxGeometry(w * 0.2, th * 1.06, d * 1.02), new THREE.MeshStandardMaterial({ color: 0xf2ead2, roughness: 0.9 }));
   c.position.set(x, y, z);
   g.add(c);
   return c;
@@ -75,23 +118,38 @@ const builders: Record<IconName, (g: THREE.Group) => void> = {
     g.rotation.z = -0.2;
   },
   income(g) {
-    // Pila de monedas con flecha verde hacia arriba.
-    for (let i = 0; i < 4; i++) coin(g, -0.45 + (i % 2) * 0.06, -0.85 + i * 0.2, 0, 0.62);
-    for (let i = 0; i < 2; i++) coin(g, 0.7, -0.85 + i * 0.2, 0.3, 0.5);
+    // Fajos apilados con flecha verde hacia arriba.
+    for (let i = 0; i < 3; i++) coin(g, -0.3 + (i % 2) * 0.12, -0.85 + i * 0.34, 0, 0.62).rotation.y = 0.25 * (i - 1);
     const green = new THREE.MeshStandardMaterial({ color: 0x2fd66a, roughness: 0.35, metalness: 0.5, emissive: 0x0f6a2c, emissiveIntensity: 0.6 });
-    add(g, new THREE.BoxGeometry(0.26, 0.8, 0.2), green, 0.6, 0.35, 0);
-    add(g, new THREE.ConeGeometry(0.46, 0.6, 4), green, 0.6, 1.0, 0).rotation.y = Math.PI / 4;
+    add(g, new THREE.BoxGeometry(0.26, 0.8, 0.2), green, 0.85, 0.4, 0.3);
+    add(g, new THREE.ConeGeometry(0.46, 0.6, 4), green, 0.85, 1.05, 0.3).rotation.y = Math.PI / 4;
+    g.rotation.y = -0.35;
   },
   coin(g) {
-    const c = coin(g, 0, 0, 0, 1.15);
-    c.rotation.set(Math.PI / 2 - 0.25, 0, 0.35);
+    // Billete suelto, de frente.
+    const c = coin(g, 0, 0, 0, 1.3, 3);
+    c.rotation.set(Math.PI / 2 - 0.12, 0, 0.12);
+    g.rotation.y = -0.25;
   },
   boost(g) {
-    coin(g, -0.35, 0.1, 0, 0.85).rotation.set(Math.PI / 2 - 0.2, 0, 0.3);
-    coin(g, 0.45, -0.2, 0.5, 0.85).rotation.set(Math.PI / 2 - 0.2, 0, -0.2);
+    coin(g, -0.2, 0.25, -0.2, 0.8).rotation.set(0.9, 0.4, 0.2);
+    coin(g, 0.3, -0.35, 0.5, 0.8).rotation.set(1.0, -0.3, -0.15);
+  },
+  gem(g) {
+    // Gema tallada.
+    const m = new THREE.MeshPhysicalMaterial({ color: 0x35d8ff, roughness: 0.05, metalness: 0.2, flatShading: true, emissive: 0x0a5a8a, emissiveIntensity: 0.7, clearcoat: 1 });
+    add(g, new THREE.CylinderGeometry(0.75, 1.25, 0.5, 8), m, 0, 0.45, 0);
+    add(g, new THREE.ConeGeometry(1.25, 1.5, 8), m, 0, -0.55, 0).rotation.x = Math.PI;
+    g.rotation.set(0.25, 0.3, 0.12);
+  },
+  lock(g) {
+    const steel = std(0xb9c0c8, 0.3, 1);
+    add(g, new THREE.BoxGeometry(1.6, 1.3, 0.6), std(0xd9a52b, 0.35, 0.9), 0, -0.5, 0);
+    add(g, new THREE.TorusGeometry(0.55, 0.14, 12, 28, Math.PI), steel, 0, 0.15, 0);
+    add(g, new THREE.CylinderGeometry(0.16, 0.16, 0.2, 16), std(0x2a2e35), 0, -0.4, 0.31).rotation.x = Math.PI / 2;
   },
   shop(g) {
-    // Caja de munición abierta, llena de monedas.
+    // Caja de munición abierta, llena de fajos.
     const t = camoTex();
     const olive = new THREE.MeshStandardMaterial({ color: 0x5d6b3c, roughness: 0.7, metalness: 0.3, map: t.map, bumpMap: t.bump });
     add(g, new THREE.BoxGeometry(2, 0.9, 1.3), olive, 0, -0.45, 0);
@@ -99,7 +157,7 @@ const builders: Record<IconName, (g: THREE.Group) => void> = {
     lid.rotation.x = -1.1;
     add(g, new THREE.BoxGeometry(0.3, 0.5, 0.06), std(0x2a2e35), 0, -0.4, 0.67);
     for (const s of [-1, 1]) add(g, new THREE.BoxGeometry(0.08, 0.95, 1.34), std(0x3b4426, 0.6, 0.5), s * 0.7, -0.45, 0);
-    for (let i = 0; i < 9; i++) coin(g, -0.7 + (i % 3) * 0.7 + (i > 5 ? 0.2 : 0), 0.05 + Math.floor(i / 3) * 0.11, -0.3 + ((i * 7) % 3) * 0.3, 0.36).rotation.set(0.3 * (i % 2), i, 0.2);
+    for (let i = 0; i < 6; i++) coin(g, -0.5 + (i % 2) * 1.0, 0.08 + Math.floor(i / 2) * 0.16, -0.25 + ((i * 7) % 3) * 0.2, 0.42, 4).rotation.y = 0.25 * ((i % 3) - 1);
     g.rotation.y = -0.5;
   },
   crate(g) {

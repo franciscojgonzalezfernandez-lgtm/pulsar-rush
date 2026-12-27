@@ -117,6 +117,13 @@ function clink(pitch: number, vol: number, delay = 0) {
   burst(7000, 0.03, vol * 0.5, 'highpass', delay, undefined, true);
 }
 
+/** Roce de papel moneda: dos chasquidos de ruido en banda media, sin tono. */
+function rustle(freq: number, vol: number, delay = 0) {
+  burst(freq, 0.035, vol, 'bandpass', delay, freq * 1.6, true);
+  burst(freq * 0.6, 0.05, vol * 0.7, 'bandpass', delay + 0.022, freq * 0.4, true);
+  burst(180, 0.05, vol * 0.5, 'lowpass', delay);
+}
+
 let combo = 0;
 let comboAt = 0;
 
@@ -131,19 +138,19 @@ export const sfx = {
     // Escombros que caen
     for (let i = 0; i < 6; i++) burst(1800 + Math.random() * 2600, 0.05, v * 0.25, 'bandpass', 0.25 + Math.random() * 0.9, undefined, true);
   },
-  /** Moneda a la banca: cada cobro seguido sube de tono, como una racha. */
+  /** Billete a la banca: roce seco de papel; cada cobro seguido suena algo más agudo, como una racha. */
   coin() {
     const c = ac();
     if (!c) return;
     combo = c.currentTime - comboAt < 0.9 ? Math.min(combo + 1, 14) : 0;
     comboAt = c.currentTime;
-    clink(1900 * Math.pow(2, combo / 12), 0.07);
+    rustle(2600 + combo * 160, 0.16);
   },
-  /** Caja registradora: puñado de monedas y timbre. */
+  /** Cobro: fajo contado a máquina y timbre de caja. */
   buy() {
-    for (let i = 0; i < 4; i++) clink(2100 + Math.random() * 900, 0.05, i * 0.045);
-    tone(1568, 0.5, 'sine', 0.07, undefined, 0.2);
-    tone(2349, 0.6, 'sine', 0.05, undefined, 0.2);
+    for (let i = 0; i < 9; i++) rustle(2400 + Math.random() * 1400, 0.13, i * 0.038);
+    tone(1568, 0.5, 'sine', 0.06, undefined, 0.36);
+    tone(2349, 0.6, 'sine', 0.04, undefined, 0.36);
   },
   /** Encendido del cohete: golpe de ignición y soplido. */
   launch() {
@@ -197,7 +204,7 @@ export const sfx = {
     const notes = [60, 64, 67, 72, 76, 79].slice(0, 3 + Math.min(3, level));
     notes.forEach((m, i) => section(c, m, c.currentTime + i * 0.1, i === notes.length - 1 ? 0.9 : 0.14, 0.09, 'brass'));
     timpani(c, 36, c.currentTime + notes.length * 0.1 - 0.1, 0.35);
-    for (let i = 0; i < 5; i++) clink(2000 + i * 180, 0.04, 0.3 + i * 0.07);
+    for (let i = 0; i < 8; i++) rustle(2400 + i * 150, 0.1, 0.3 + i * 0.045);
   },
   lose() {
     const c = ac();

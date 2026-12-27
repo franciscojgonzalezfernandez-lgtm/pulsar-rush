@@ -59,3 +59,14 @@ Detalle en `docs/REQUIREMENTS.md`. Decisiones tomadas al implementarla:
 - **Meta**: 5.000 m + 500 m por mundo, con tope en 8.000 m.
 - **Música y sonido**: tres temas orquestales originales sintetizados (marcha militar, épica naval, fanfarria espacial) y efectos basados en ruido filtrado. Se evoca el estilo del cine bélico y espacial sin copiar melodías con derechos. Si se quiere calidad de grabación real, habrá que licenciar pistas.
 - **Iconos**: modelos 3D renderizados a imagen al arrancar; ningún emoji en la interfaz.
+
+## 27. Tanda de requisitos R23–R33 (28-12-2026, tras la primera prueba en móvil)
+- **Techo del espacio aéreo**: de 140 m a 220 m.
+- **Eje vertical invertido**: dedo hacia abajo sube el morro, como una palanca de vuelo.
+- **Menos planeo sin combustible**: con el depósito vacío la sustentación máxima baja del 88 % al 55 % del peso (algo más con el cohete mejorado). Se compensó subiendo lo que aporta cada nivel para mantener 16–41 vuelos por mundo.
+- **Impactar un objetivo destruye el misil**: el vuelo termina en el impacto. Interpretación de la frase del dueño, confirmada por su captura de referencia (un único "objetivo destruido" por vuelo). Consecuencia: cada vuelo destruye como mucho un objetivo, y para llegar a la meta hay que esquivarlos o haberlos destruido antes.
+- **Más dinero por objetivo**: premio base de 30 a 170 por unidad de valor (un tanque paga casi como 500 m de vuelo; una fragata, el triple).
+- **Billetes**: iconos de billete y fajo, y sonido de roce de papel en lugar de tintineo.
+- **Medidor de multiplicador** en vez de ruleta: barra ×2 ×3 ×6 ×10 ×6 ×3 ×2 con cursor que la recorre; se ve desde que aparece el panel, junto al "hasta cuánto" se puede ganar, y el botón del anuncio muestra el multiplicador en vivo. Al pulsar se fija el tramo donde está el cursor. El cursor pasa el 44 % del tiempo en ×2, 30 % en ×3, 18 % en ×6 y 8 % en ×10.
+- **Gemas**: moneda de pago (packs de 80/250/700 por 1,99/4,99/9,99 €, precios provisionales). Compran cuatro aspectos del misil (60–120 gemas) y el último mundo, Isla Volcánica (300 gemas), que equivale en dificultad al mundo 8. Los packs de dinero del juego siguen existiendo aparte.
+- **Panel de fin de vuelo**: estructura tomada de la referencia del dueño (distancia, multiplicador, ingreso, objetivo destruido, total, medidor, anuncio), con diseño propio.

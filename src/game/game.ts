@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { generateCourse, type Course } from '../core/course';
-import { BOOST_MULT, flightCash, targetCash } from '../core/economy';
+import { BONUS_LEVEL, BOOST_MULT, flightCash, targetCash } from '../core/economy';
 import { Flight, type FlightEvent } from '../core/flight';
 import { LAUNCH_ANGLE, LAUNCH_HEIGHT, specFor, speedOf } from '../core/physics';
 import { t } from '../core/i18n';
 import { load, persist } from '../core/save';
-import { tierFor, worldFor } from '../core/worlds';
+import { SKINS, tierFor, worldFor } from '../core/worlds';
 import { engineSound, sfx } from '../services/audio';
 import { haptics } from '../services/haptics';
 import { Debris } from './debris';
@@ -131,7 +131,8 @@ export class Game {
     const save = load();
     const w = worldFor(save.level);
     if (this.rocket) this.stage.scene.remove(this.rocket.group);
-    this.rocket = new Rocket(tierFor(save.upgrades), w.hull, w.nose, w.band);
+    const skin = SKINS.find((k) => k.id === save.skin) ?? w;
+    this.rocket = new Rocket(tierFor(save.upgrades), skin.hull, skin.nose, skin.band);
     this.stage.scene.add(this.rocket.group);
     this.poseOnPad();
   }
@@ -179,9 +180,9 @@ export class Game {
       if (!this.pressing) return;
       const range = Math.max(60, canvas.clientWidth * 0.2);
       this.steer = Math.max(-1, Math.min(1, (e.clientX - this.anchorX) / range));
-      // Dedo hacia arriba = morro arriba.
+      // Eje vertical invertido, como una palanca de vuelo: dedo hacia abajo = morro arriba.
       const rangeY = Math.max(70, canvas.clientHeight * 0.14);
-      this.pitchIn = Math.max(-1, Math.min(1, (this.anchorY - e.clientY) / rangeY));
+      this.pitchIn = Math.max(-1, Math.min(1, (e.clientY - this.anchorY) / rangeY));
     });
     const up = () => {
       this.pressing = false;
@@ -326,7 +327,9 @@ export class Game {
         sfx.explosion(0.7 + it.r / 20);
         
         haptics.medium();
-        this.shake = Math.max(this.shake, 0.7);
+        this.shake = 1.1;
+        // El misil detona con el objetivo.
+        this.rocket.group.visible = false;
         break;
       }
       case 'obstacle':
@@ -474,7 +477,7 @@ export class Game {
     if (boosted) save.boostRuns--;
     save.cash += cash;
     persist();
-    this.hooks.onEnd({ ...result, record, boosted, cash, targetCash: this.bankedTargets, replay: save.level < save.maxLevel, lost: this.lost });
+    this.hooks.onEnd({ ...result, record, boosted, cash, targetCash: this.bankedTargets, replay: save.level < save.maxLevel || save.level === BONUS_LEVEL, lost: this.lost });
   }
 
   // ---------- cámara ----------

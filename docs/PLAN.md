@@ -16,6 +16,7 @@ Leyenda: ✅ hecho · 🔜 siguiente · ⏳ pendiente · 👤 requiere al dueño
 - ✅ Equilibrio medido con simulador: cada mundo se supera en 13–45 vuelos
 - ✅ Verificado con un bot en navegador (tierra, mar y órbita) sin errores
 - ✅ Tanda R9–R22 (`docs/REQUIREMENTS.md`): inclinación, espacio aéreo, texturas y reflejos, ruleta, iconos 3D, cobro al instante, objetivos permanentes, restos y explosiones, línea de récord, volver a mundos, banda sonora orquestal y efectos realistas
+- ✅ Tanda R23–R33: eje vertical invertido, techo más alto, menos planeo, impacto que termina el vuelo, billetes, medidor de multiplicador, panel de fin de vuelo nuevo, gemas con aspectos y último mundo, más detalle en objetivos
 - ⏳ Prueba del dueño en teléfono real y ajustes de control y dificultad 👤
 - ⏳ Rendimiento en gama baja (objetivo 60 fps)
 - ⏳ Más temáticas (ártico naval, ciudad, luna) y objetivos móviles

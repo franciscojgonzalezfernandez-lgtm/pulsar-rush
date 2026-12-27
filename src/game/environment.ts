@@ -433,7 +433,7 @@ export class Environment {
     this.record.clear();
     if (z < 60 || z >= finish - 30) return;
     const green = new THREE.MeshBasicMaterial({ color: 0x1fe85a, fog: false });
-    const soft = new THREE.MeshBasicMaterial({ color: 0x1fe85a, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, fog: false });
+    const soft = new THREE.MeshBasicMaterial({ color: 0x1fe85a, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, fog: false });
     const strip = new THREE.Mesh(new THREE.PlaneGeometry(192, 16).rotateX(-Math.PI / 2), green);
     strip.position.y = 0.6;
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(192, 64), soft);

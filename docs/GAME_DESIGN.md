@@ -4,12 +4,12 @@
 1. **Hangar**: el misil espera en la rampa. Abajo, tres mejoras; a los lados, tienda, ×2 por
    anuncio, cápsula de suministros y quitar anuncios. Flechas para volver a mundos superados.
 2. **Vuelo**: mantener pulsado = motor (gasta combustible); dedo a los lados = girar; dedo
-   arriba/abajo = inclinación. Por encima de 140 m se sale del espacio aéreo: 4 s para volver
+   abajo/arriba = subir/bajar el morro (invertido). Por encima de 220 m se sale del espacio aéreo: 4 s para volver
    o el misil se pierde. Sin combustible el misil planea. Un impacto rasante y rápido rebota.
-3. **Objetivos**: cada uno explota, deja restos y paga al instante (las monedas vuelan a la
-   banca). Destruido, no vuelve a aparecer en ese mundo.
-4. **Recompensa**: dinero por distancia × beneficio. Viendo un anuncio gira una ruleta
-   (×2 50 %, ×3 30 %, ×6 15 %, ×10 5 %) sobre el total del vuelo. Intersticial cada 3 vuelos.
+3. **Objetivos**: al impactar, objetivo y misil explotan y el vuelo termina; paga al instante
+   (los billetes vuelan a la banca). Destruido, no vuelve a aparecer en ese mundo.
+4. **Recompensa**: dinero por distancia × beneficio. Un medidor con cursor (×2, ×3, ×6, ×10) está a la
+   vista en el panel; al pulsar el anuncio se fija el multiplicador y se aplica al total. Intersticial cada 3 vuelos.
 5. **Mejorar** y repetir hasta cruzar la meta → mundo siguiente con misil nuevo desde cero
    (el dinero se conserva; los precios escalan ×2,5 por mundo). Una línea verde marca el récord.
 
@@ -37,7 +37,7 @@ destruye sin apenas frenar; los obstáculos quitan el 65 % de la velocidad. Los 
 combustible (+22 %) y un empujón.
 
 ## Monetización (simulada hasta la fase 4)
-- Intersticial cada 3 vuelos. Recompensados: ruleta al terminar, ×2 durante 3 vuelos, dinero gratis
+- Intersticial cada 3 vuelos. Recompensados: medidor ×2–×10 al terminar, ×2 durante 3 vuelos, dinero gratis
   3 veces al día, ×2 en la cápsula (cada 2 h).
 - Compras: packs de dinero y "sin anuncios" (quita intersticiales, mantiene los recompensados).
 
@@ -45,3 +45,7 @@ combustible (+22 %) y un empujón.
 Banda sonora orquestal propia por temática (marcha militar en tierra, épica naval en el mar,
 fanfarria sinfónica en órbita) y efectos sintetizados: rugido de motor, explosiones con cola de
 escombros, monedas que suben de tono en racha, tic-tac de ruleta y fanfarrias de premio.
+
+## Gemas
+Moneda de pago (dinero real). Desbloquea aspectos del misil (Oro, Furtivo, Ártico, Carmesí) y el
+último mundo, Isla Volcánica. No se ganan jugando.

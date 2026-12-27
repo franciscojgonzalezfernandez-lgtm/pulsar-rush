@@ -2,6 +2,8 @@
  * Física de vuelo pura (sin motor gráfico): unidades en metros y segundos.
  * Ejes: x lateral, y altura, z avance hacia la meta.
  */
+import { rank } from './economy';
+
 export interface RocketSpec {
   /** Aceleración del motor (m/s²). */
   thrust: number;
@@ -15,10 +17,10 @@ export interface RocketSpec {
 
 /** Cada mundo estrena un cohete base algo mejor; las mejoras se compran desde cero. */
 export function specFor(engineLvl: number, fuelLvl: number, level = 1): RocketSpec {
-  const w = Math.min(level - 1, 12);
+  const w = Math.min(rank(level) - 1, 12);
   return {
-    thrust: 16 + 1.8 * w + 0.95 * engineLvl,
-    burnTime: 2.8 + 0.6 * w + 0.27 * fuelLvl,
+    thrust: 16 + 1.8 * w + 1.1 * engineLvl,
+    burnTime: 2.8 + 0.6 * w + 0.33 * fuelLvl,
     launchSpeed: 26 + 1.2 * w + 0.8 * engineLvl,
     // Mejorar el cohete mejora también su planeo.
     glide: 1 + 0.03 * engineLvl,
@@ -56,11 +58,13 @@ export const LANE_HALF_WIDTH = 85;
 const DRAG = 0.0008;
 const LIFT = 0.0017;
 const MAX_LIFT = 0.88;
+/** Tope de sustentación con el depósito vacío. */
+const DEAD_LIFT = 0.55;
 /** Inclinación con motor: neutra y cuánto la cambia el dedo. */
 const CLIMB_PITCH = 0.2;
 const PITCH_RANGE = 0.42;
 /** Por encima de esta altura se sale del espacio aéreo. */
-export const AIRSPACE_CEILING = 140;
+export const AIRSPACE_CEILING = 220;
 export const AIRSPACE_GRACE = 4;
 const TURN_RATE = 1.1;
 const MAX_YAW = 0.7;
@@ -122,7 +126,9 @@ export function step(s: FlightState, spec: RocketSpec, input: FlightInput, dt: n
     s.fuel = Math.max(0, s.fuel - dt / spec.burnTime);
   }
   // Sustentación: a más velocidad, más planea.
-  ay += Math.min(Math.min(0.975, MAX_LIFT + (spec.glide - 1) * 0.04) * G, LIFT * spec.glide * hs * hs);
+  // Sin combustible la sustentación cae: el misil planea poco y acaba bajando.
+  const cap = s.fuel > 0 ? Math.min(0.975, MAX_LIFT + (spec.glide - 1) * 0.04) : Math.min(0.8, DEAD_LIFT + (spec.glide - 1) * 0.06);
+  ay += Math.min(cap * G, LIFT * spec.glide * hs * hs);
   // Planeando, el dedo cambia sustentación por velocidad (subir frena, picar acelera).
   if (!thrusting && pin !== 0) {
     const k = Math.min(0.45 * G, 0.0016 * hs * hs) * pin;

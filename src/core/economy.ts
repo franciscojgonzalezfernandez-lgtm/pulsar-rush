@@ -6,9 +6,14 @@ export const MAX_LEVEL = 40;
 const BASE_COST: Record<UpgradeId, number> = { engine: 70, fuel: 45, income: 80 };
 const GROWTH: Record<UpgradeId, number> = { engine: 1.2, fuel: 1.19, income: 1.22 };
 
+/** Mundo final, que se desbloquea con gemas. En dificultad y economía equivale al mundo 8. */
+export const BONUS_LEVEL = 99;
+export const BONUS_WORLD_GEMS = 300;
+export const rank = (level: number) => (level === BONUS_LEVEL ? 8 : level);
+
 /** Cada mundo multiplica precios y premios: el cohete empieza de cero pero los números crecen. */
 export function worldMult(level: number): number {
-  return Math.pow(2.5, level - 1);
+  return Math.pow(2.5, rank(level) - 1);
 }
 
 export function upgradeCost(id: UpgradeId, lvl: number, level: number): number {
@@ -21,11 +26,11 @@ export function incomeMult(lvl: number): number {
 
 /** Distancia a la meta de cada mundo, en metros. */
 export function finishDistance(level: number): number {
-  return 5000 + 500 * (Math.min(level, 7) - 1);
+  return 5000 + 500 * (Math.min(rank(level), 7) - 1);
 }
 
 export const CASH_PER_METER = 0.4;
-export const TARGET_CASH = 30;
+export const TARGET_CASH = 170;
 
 export interface FlightResult {
   level: number;
@@ -48,22 +53,27 @@ export function flightCash(r: FlightResult, incomeLvl: number): number {
 /** Bonus por anuncio en el hangar: dinero ×2 durante unos vuelos. */
 export const BOOST_RUNS = 3;
 export const BOOST_MULT = 2;
-/** Ruleta del anuncio recompensado al terminar el vuelo: probabilidad decreciente. */
-export const AD_WHEEL = [
-  { mult: 2, weight: 50 },
-  { mult: 3, weight: 30 },
-  { mult: 6, weight: 15 },
-  { mult: 10, weight: 5 },
+/**
+ * Barra del anuncio recompensado: un cursor la recorre de lado a lado y el multiplicador es el del
+ * tramo donde está al pulsar. `width` es el porcentaje de barra: cuanto mayor el premio, más estrecho.
+ */
+export const AD_BAR = [
+  { mult: 2, width: 22 },
+  { mult: 3, width: 15 },
+  { mult: 6, width: 9 },
+  { mult: 10, width: 8 },
+  { mult: 6, width: 9 },
+  { mult: 3, width: 15 },
+  { mult: 2, width: 22 },
 ];
-/** Devuelve el índice del sector que toca para un número aleatorio 0..1. */
-export function spinWheel(rnd: number): number {
-  const total = AD_WHEEL.reduce((a, s) => a + s.weight, 0);
-  let pick = rnd * total;
-  for (let i = 0; i < AD_WHEEL.length; i++) {
-    pick -= AD_WHEEL[i].weight;
-    if (pick < 0) return i;
+/** Multiplicador para una posición 0..1 de la barra. */
+export function barMult(pos: number): number {
+  let acc = 0;
+  for (const s of AD_BAR) {
+    acc += s.width;
+    if (pos * 100 < acc) return s.mult;
   }
-  return AD_WHEEL.length - 1;
+  return AD_BAR[AD_BAR.length - 1].mult;
 }
 /** Cápsula de suministros gratuita. */
 export const CRATE_COOLDOWN_MS = 2 * 60 * 60 * 1000;

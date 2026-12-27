@@ -1,4 +1,4 @@
-import type { Upgrades } from './economy';
+import { BONUS_LEVEL, type Upgrades } from './economy';
 
 export interface SaveData {
   cash: number;
@@ -12,6 +12,13 @@ export interface SaveData {
   maxLevel: number;
   /** Estado guardado de los otros mundos, para poder volver a ellos con su misil. */
   archive: Record<string, WorldState>;
+  /** Moneda de pago: se compra con dinero real. */
+  gems: number;
+  /** Aspecto especial del misil en uso ('' = el propio de cada mundo) y los comprados. */
+  skin: string;
+  skins: string[];
+  /** Último mundo, desbloqueado con gemas. */
+  bonusWorld: boolean;
   muted: boolean;
   noAds: boolean;
   runs: number;
@@ -46,6 +53,10 @@ export function defaultSave(): SaveData {
     destroyed: [],
     maxLevel: 1,
     archive: {},
+    gems: 0,
+    skin: '',
+    skins: [],
+    bonusWorld: false,
     muted: false,
     noAds: false,
     runs: 0,
@@ -66,6 +77,7 @@ export function parseSave(raw: string | null): SaveData {
     s.maxLevel = Math.max(s.maxLevel, s.level);
     if (!Array.isArray(s.destroyed)) s.destroyed = [];
     if (!s.archive || typeof s.archive !== 'object') s.archive = {};
+    if (!Array.isArray(s.skins)) s.skins = [];
     return s;
   } catch {
     return d;
@@ -74,7 +86,8 @@ export function parseSave(raw: string | null): SaveData {
 
 /** Cambia de mundo guardando el misil, el récord y los objetivos del actual. */
 export function switchWorld(s: SaveData, level: number): void {
-  if (level === s.level || level < 1 || level > s.maxLevel) return;
+  const allowed = level === BONUS_LEVEL ? s.bonusWorld : level >= 1 && level <= s.maxLevel;
+  if (level === s.level || !allowed) return;
   s.archive[s.level] = { upgrades: s.upgrades, best: s.best, destroyed: s.destroyed };
   const w = s.archive[level];
   s.upgrades = w ? { ...freshUpgrades(), ...w.upgrades } : freshUpgrades();

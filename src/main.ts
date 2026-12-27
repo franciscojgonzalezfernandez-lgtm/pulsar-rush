@@ -5,6 +5,7 @@ import { load } from './core/save';
 import { worldFor } from './core/worlds';
 import { Game } from './game/game';
 import { music } from './services/audio';
+import { initMonetization } from './services/monetization';
 import { renderIcons } from './ui/icons';
 import { UI } from './ui/ui';
 
@@ -19,5 +20,7 @@ const game = new Game(canvas, {
   onEnd: (s) => ui.onEnd(s),
 });
 ui.attach(game);
+// Anuncios y compras reales (solo en la app nativa); en la web siguen simulados.
+void initMonetization();
 music.setTheme(worldFor(load().level).kind);
 (window as unknown as { __game: Game }).__game = game;

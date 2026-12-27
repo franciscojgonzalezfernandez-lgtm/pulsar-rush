@@ -71,7 +71,7 @@ Leyenda: ✅ hecho · 🔜 en curso · ⏳ pendiente
 - ✅ R53. Con combustible vuela bien; **al acabarse cae de verdad**, casi sin planear (refuerza R25 y R35).
 - ✅ R54. El misil tiene una **estética y una evolución distintas en cada mundo**, acordes a su temática.
 - ✅ R55. Bajo el agua (mundos de mar) se ve **una vista submarina de verdad**, no un fondo azul.
-- ⏳ R56. Preparar el paso a **app de Android y de iOS** y la conexión con **redes de anuncios**. Plan en `docs/RELEASE.md`; pendiente de cuentas del dueño.
+- ⏳ R56. Preparar el paso a **app de Android y de iOS** y la conexión con **redes de anuncios**. Preparación sin cuentas hecha (AdMob con identificadores de prueba, RevenueCat inactivo, AAB e iOS en CI); lo que queda depende de las cuentas del dueño. Ver `docs/RELEASE.md`.
 
 ## Estado de verificación
 - R9–R20 y R23–R38 y R40–R55: comprobados (R39 con tests) con un bot en navegador de escritorio (capturas) y con tests de `src/core`.

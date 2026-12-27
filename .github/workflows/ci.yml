@@ -42,3 +42,24 @@ jobs:
         with:
           name: pulsar-rush-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
+      # Paquete de publicación (AAB) para Google Play. Sale sin firmar hasta que existan los secretos de firma.
+      - name: Preparar clave de firma
+        id: key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "file=$RUNNER_TEMP/upload.jks" >> "$GITHUB_OUTPUT"
+          fi
+      - run: ./gradlew bundleRelease
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ steps.key.outputs.file }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pulsar-rush-release-aab
+          path: android/app/build/outputs/bundle/release/*.aab

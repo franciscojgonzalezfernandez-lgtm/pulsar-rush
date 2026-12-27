@@ -24,9 +24,11 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@capacitor-community/admob": "^9.1.2",
     "@capacitor/core": "^9.2.1",
     "@capacitor/haptics": "^9.0.0",
     "@fontsource/orbitron": "^6.0.0",
+    "@revenuecat/purchases-capacitor": "^15.5.1",
     "three": "^0.188.0"
   },
   "type": "module",

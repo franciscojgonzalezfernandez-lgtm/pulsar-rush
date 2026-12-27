@@ -1,8 +1,8 @@
 import { load, persist } from '../core/save';
 
 /**
- * Compras dentro de la app. Hoy es un simulador que concede la compra al instante;
- * en la Fase 4 se sustituye por StoreKit / Play Billing con `setPurchasesProvider`.
+ * Compras dentro de la app. Por defecto es un simulador que concede la compra al instante;
+ * en la app nativa `services/monetization.ts` lo sustituye por RevenueCat cuando hay claves.
  */
 export interface PurchasesProvider {
   buyNoAds(): Promise<boolean>;
@@ -32,6 +32,13 @@ export const setPurchasesProvider = (p: PurchasesProvider) => (provider = p);
 export const purchases = {
   async buyNoAds(): Promise<boolean> {
     if (!(await provider.buyNoAds())) return false;
+    load().noAds = true;
+    persist();
+    return true;
+  },
+  /** Recupera "sin anuncios" comprado antes (obligatorio en iOS). */
+  async restore(): Promise<boolean> {
+    if (!(await provider.restore())) return false;
     load().noAds = true;
     persist();
     return true;

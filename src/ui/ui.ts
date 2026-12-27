@@ -554,8 +554,14 @@ export class UI {
        <div class="pack wide">${ic('boost')}<b>${fmt(free)}</b><button class="btn ok" data-p="free">${ic('ad', 'mini')}${t.free} ${s.freeCashLeft}/${FREE_CASH_PER_DAY}</button></div>
        <div class="shopgrid" style="margin-top:8px">${PACKS.map((p, i) => `<div class="pack">${ic(i === 0 ? 'coin' : i === 1 ? 'income' : 'shop')}<b>${fmt(p.mult * wm)}</b><button class="btn" data-p="${p.id}">${p.price}</button></div>`).join('')}
        <div class="pack">${ic('noads')}<b class="plain">${t.noAds}</b><button class="btn pink" data-p="noads" ${s.noAds ? 'disabled' : ''}>${s.noAds ? t.noAdsOn : '3,99 €'}</button></div></div>
+       <button class="btn ghost" data-p="restore">${t.restore}</button>
        <div class="note">${t.simulated}</div>`,
     );
+    wrap.querySelector<HTMLButtonElement>('[data-p=restore]')!.onclick = async () => {
+      const ok = await purchases.restore();
+      this.toast(ok ? 'restored' : 'nothingToRestore', ok ? 'good' : 'bad', this.hangar);
+      if (ok) reopen();
+    };
     const reopen = () => {
       const top = wrap.querySelector('.panel')!.scrollTop;
       wrap.remove();

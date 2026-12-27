@@ -45,8 +45,8 @@ petición nueva se apunta ahí antes de implementarla. Ver también `docs/PLAN.m
   `game` (bucle, entrada táctil, cámara).
 - `src/ui/` — `ui.ts` (hangar, HUD, resultados, ruleta, tienda, pausa), `icons.ts` (iconos 3D
   renderizados a imagen; **no usar emojis**) y `style.css`.
-- `src/services/` — `ads.ts` y `purchases.ts` (interfaz + simulador; AdMob y las compras
-  reales se enchufan con `setAdsProvider` / `setPurchasesProvider`), audio, haptics.
+- `src/services/` — `ads.ts` y `purchases.ts` (interfaz + simulador), `monetization.ts` (AdMob y
+  RevenueCat reales, solo en la app nativa; identificadores y claves ahí; ver `docs/RELEASE.md`), audio, haptics.
 
 ## Convenciones
 - Sin tutorial: el primer arranque va directo al hangar listo para lanzar (decisión del dueño).

@@ -4,4 +4,6 @@
     <string name="title_activity_main">Pulsar Rush</string>
     <string name="package_name">com.pulsarrush.game</string>
     <string name="custom_url_scheme">com.pulsarrush.game</string>
+    <!-- Identificador de aplicación de AdMob. Este es el de PRUEBA de Google: cambiar por el real antes de publicar. -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
 </resources>

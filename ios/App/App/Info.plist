@@ -35,6 +35,18 @@
 	</array>
 	<key>UIRequiresFullScreen</key>
 	<true/>
+	<!-- Identificador de aplicación de AdMob. Este es el de PRUEBA de Google: cambiar por el real antes de publicar. -->
+	<key>GADApplicationIdentifier</key>
+	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<key>SKAdNetworkItems</key>
+	<array>
+		<dict>
+			<key>SKAdNetworkIdentifier</key>
+			<string>cstr6suwn9.skadnetwork</string>
+		</dict>
+	</array>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>Se usa para mostrarte anuncios más relevantes. Puedes negarte y seguir jugando igual.</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

@@ -102,3 +102,10 @@ Detalle en `docs/REQUIREMENTS.md`. Decisiones tomadas al implementarla:
 - **Sin combustible** la sustentación máxima baja al 4 % del peso (antes 20 %), el aire frena un 70 % más y el mando sobre la caída queda en un 25 %. Con combustible no cambia nada. Para compensar, cada nivel aporta algo más (empuje +1,42, combustión +0,43 s): 15–41 vuelos por mundo.
 - **Familias de misil** (`STYLES` en `src/game/rocket.ts`, asignadas en `src/core/worlds.ts`): crucero táctico (desierto), balístico de submarino (océano), lanzador orbital con cofia y paneles (órbita), interceptor de aguja con canards y ala delta (tundra), antibuque con toma de aire (atardecer), sonda de iones facetada con anillos luminosos (planeta rojo) y pesado (isla volcánica). Cada una gana piezas distintas al evolucionar. Los aspectos de pago cambian los colores, no la silueta.
 - **Vista submarina** (`GFX.underwater`): cuando la cámara entra en el agua siguiendo al misil cambian la niebla y el color, la superficie se ve desde abajo con su ventana de luz y un posprocesado añade ondulación, rayos de luz y penumbra.
+
+## 33. Anuncios y compras reales: preparación (R56)
+- **AdMob** vía `@capacitor-community/admob` y **RevenueCat** vía `@revenuecat/purchases-capacitor`, ambos cargados solo en la app nativa (`initMonetization`); la web de pruebas sigue con simuladores.
+- Se usan los identificadores de prueba de Google hasta tener cuenta de AdMob.
+- Un anuncio recompensado solo cuenta si se ve entero; si no hay anuncio disponible, no se da premio y el botón vuelve a estar activo.
+- Sin claves de RevenueCat las compras siguen simuladas para poder probar; `simulatePurchases: false` cierra la tienda en lugar de regalar.
+- La firma de Android se lee de variables de entorno en la CI; sin secretos, el AAB sale sin firmar.

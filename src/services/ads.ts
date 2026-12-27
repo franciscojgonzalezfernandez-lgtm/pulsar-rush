@@ -1,8 +1,8 @@
 import { load } from '../core/save';
 
 /**
- * Capa de anuncios. Hoy es un simulador: en la Fase 4 se sustituye por AdMob
- * (@capacitor-community/admob) sin tocar el resto del juego.
+ * Capa de anuncios. Por defecto es un simulador; en la app nativa `services/monetization.ts`
+ * lo sustituye por AdMob sin tocar el resto del juego.
  */
 export interface AdsProvider {
   showRewarded(): Promise<boolean>;
